@@ -29,7 +29,7 @@ const config = {
     },
     scene: [
         Preloader,
-        SplashScene,
+        // SplashScene,
         MainScene,
     ]
 };

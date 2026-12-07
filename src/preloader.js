@@ -14,7 +14,7 @@ export class Preloader extends Phaser.Scene {
         this.load.image("floor");
         this.load.image("background", "background.png");
 
-        this.load.image("player", "player/player.png");
+        // this.load.image("player", "player/player.png");
         this.load.atlas("propulsion-fire", "player/propulsion/propulsion-fire.png", "player/propulsion/propulsion-fire_atlas.json");
         this.load.animation("propulsion-fire-anim", "player/propulsion/propulsion-fire_anim.json");
 
@@ -50,6 +50,6 @@ export class Preloader extends Phaser.Scene {
         this.cache.bitmapFont.add('knighthawks', Phaser.GameObjects.RetroFont.Parse(this, config));
 
         // When all the assets are loaded go to the next scene
-        this.scene.start("SplashScene");
+        this.scene.start("MainScene");
     }
 }
