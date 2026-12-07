@@ -7,11 +7,17 @@ class MainScene extends Phaser.Scene {
     super('MainScene');
   }
 
+  preload() {
+    
+    this.load.image('north-wall', "/Cracked_doll_on_wooden_dresser_e9b90eb7.jpg")
+    this.load.image('south-wall', "/Horror_room_with_cracked_mirror_798432a4.jpg")
+    this.load.image('east-wall', "/Horror_room_with_rocking_chair_e8524290.jpg")
+    this.load.image('west-wall', "/Scratched_wooden_door_in_horror_71e4e1c9.jpg")
+  }
+  
   create() {
-    this.add.text(100, 100, 'Hello, Phaser!', {
-      fontSize: '32px',
-      color: '#ffffff'
-    });
+    this.add.image(window.innerWidth/2, window.innerHeight/2, "north-wall", )
+    
   }
 }
 
