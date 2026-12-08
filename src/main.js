@@ -2,6 +2,7 @@ import { Game } from "phaser";
 import { Preloader } from "./preloader";
 import { MainScene } from "./scenes/MainScene";
 import { SplashScene } from "./scenes/SplashScene";
+import { Player } from "./objects/Player";
 import * as Phaser from 'phaser';
 
 // More information about config: https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
