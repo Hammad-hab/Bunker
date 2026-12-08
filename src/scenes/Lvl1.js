@@ -13,6 +13,14 @@ export class Level1 extends BaseLevel {
     preloadExtra() {
         this.load.image("bg-00", "/bg00.png");
         this.load.image("bg-11", "/bg11.png");
+        this.load.spritesheet('sample-spritesheet-1', '/placeholders/walk.png', {
+            frameWidth: 128,
+            frameHeight: 128
+        })
+        this.load.spritesheet('sample-spritesheet-2', '/placeholders/idle.png', {
+            frameWidth: 128,
+            frameHeight: 128
+        })
     }
 
     createBackground() {
@@ -63,13 +71,11 @@ export class Level1 extends BaseLevel {
             this.respawn(),
         );
 
-        // ---- Camera ----
         const cam = this.cameras.main;
         cam.setBounds(0, 0, this.mapW, this.mapH);
         cam.setZoom(ZOOM);
         cam.startFollow(this.player, true, 0.1, 0.1);
 
-        // ---- Input ----
         this.cursors = this.input.keyboard.createCursorKeys();
         this.keys = this.input.keyboard.addKeys("A,D,W,SPACE");
     }

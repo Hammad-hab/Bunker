@@ -35,14 +35,7 @@ export class Preloader extends Phaser.Scene {
         this.load.on("progress", (progress) => {
             console.log("Loading: " + Math.round(progress * 100) + "%");
         });*/
-        this.load.spritesheet('sample-spritesheet-1', '/placeholders/walk.png', {
-            frameWidth: 128,
-            frameHeight: 128
-        })
-        this.load.spritesheet('sample-spritesheet-2', '/placeholders/idle.png', {
-            frameWidth: 128,
-            frameHeight: 128
-        })
+ 
     }
 
     create() {

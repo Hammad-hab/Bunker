@@ -181,7 +181,6 @@ export class BaseLevel extends Phaser.Scene {
         };
     }
 
-    /** Spawn point just above the ground for an entity of the given height. */
     getSpawnPoint(entityHeight = 0, clearance = 20) {
         if (!this.spawnColumn) return { x: 100, y: 100 };
         return {
