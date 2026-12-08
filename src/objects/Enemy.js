@@ -7,7 +7,7 @@ import Phaser from "phaser";
 // I spent too much time building BaseLevel, I'll probably get back to this
 // Basically the structure I was hoping for was a single enemy class with a
 // simple chase behavior that other enemies could extend.
-class Enemy extends Phaser.Physics.Arcade.Sprite {
+export class Enemy extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y) {
         super(scene, x, y, '', 0);
     
@@ -71,5 +71,3 @@ class Enemy extends Phaser.Physics.Arcade.Sprite {
     }
 
 }
-
-export {Enemy}
