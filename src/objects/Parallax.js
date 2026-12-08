@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 
 // yay seperate parallax class or smthn
-class Parallax extends Phaser.GameObjects.Container{
+class Parallax extends Phaser.GameObjects.Container {
     constructor({ scene, vw, vh, textures, speeds }) {
         super(scene, 0, 0)
         scene.add.existing(this)
