@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Enemy } from '../objects/Enemy';
 
 const ZOOM = 1;
 const FILENAMES = [
@@ -154,8 +155,10 @@ export class MainScene extends Phaser.Scene {
 
     this.player = this.physics.add.sprite(this.spawn.x, this.spawn.y, 'player');
     this.player.setCollideWorldBounds(true);
+    this.enemy = new Enemy(this, 0, 0)
 
     this.physics.add.collider(this.player, this.solids);
+    this.physics.add.collider(this.enemy, this.solids);
     this.physics.add.overlap(this.player, this.spikes, () => this.respawn());
 
     // ---- Camera ----
@@ -164,9 +167,13 @@ export class MainScene extends Phaser.Scene {
     cam.setZoom(ZOOM);
     cam.startFollow(this.player, true, 0.1, 0.1);
 
+      
+
     // ---- Input ----
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys('A,D,W,SPACE');
+    
+    
   }
 
   update() {
@@ -213,6 +220,7 @@ export class MainScene extends Phaser.Scene {
       const scrollX = this.cameras.main.scrollX;
       this.layerBack.tilePositionX  = scrollX * 0.1;  // far: moves slowly
       this.layerFront.tilePositionX = scrollX * 0.3;  // nearer: moves faster
+    this.enemy.update(this.cursors)
   }
 
   respawn() {
