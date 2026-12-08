@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { Enemy } from '../objects/Enemy';
+import { Player } from '../objects/Player';
 
 const ZOOM = 1;
 const FILENAMES = [
@@ -79,7 +80,7 @@ export class MainScene extends Phaser.Scene {
     const playerW = Math.round(th * 0.6);
     const playerH = Math.round(th * 0.9);
     this.moveSpeed = th * 7;
-      this.jumpSpeed = th * 30; 
+    this.jumpSpeed = th * 30; 
       
     const bgBack = this.textures.get('bg-00').getSourceImage();
     const bgFront = this.textures.get('bg-11').getSourceImage();
@@ -153,8 +154,9 @@ export class MainScene extends Phaser.Scene {
       g.destroy();
     }
 
-    this.player = this.physics.add.sprite(this.spawn.x, this.spawn.y, 'player');
-    this.player.setCollideWorldBounds(true);
+    // this.player = this.physics.add.sprite(this.spawn.x, this.spawn.y, 'player');
+    // this.player.setCollideWorldBounds(true);
+    this.player = new Player({scene: this, x: this.spawn.x, y: this.spawn.y, moveSpeed: this.moveSpeed, jumpSpeed: this.jumpSpeed, texture: 'player'})
     this.enemy = new Enemy(this, 0, 0)
 
     this.physics.add.collider(this.player, this.solids);
@@ -177,50 +179,14 @@ export class MainScene extends Phaser.Scene {
   }
 
   update() {
-    if (!this.player) return;
+      if (!this.player) return;
 
-    const body = this.player.body;
-    const now = this.time.now;
+    this.player.update(this.cursors, this.time)
 
-    const left = this.cursors.left.isDown || this.keys.A.isDown;
-    const right = this.cursors.right.isDown || this.keys.D.isDown;
-    if (left && !right) {
-      this.player.setVelocityX(-this.moveSpeed);
-      this.player.setFlipX(true);
-    } else if (right && !left) {
-      this.player.setVelocityX(this.moveSpeed);
-      this.player.setFlipX(false);
-    } else {
-      this.player.setVelocityX(0);
-    }
-
-    if (body.blocked.down || body.touching.down) this.lastGrounded = now;
-
-    const jumpPressed =
-      Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-      Phaser.Input.Keyboard.JustDown(this.keys.W) ||
-      Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
-    if (jumpPressed) this.lastJumpPressed = now;
-
-    if (now - this.lastJumpPressed < 120 && now - this.lastGrounded < 100) {
-      this.player.setVelocityY(-this.jumpSpeed);
-      this.lastJumpPressed = -1000;
-      this.lastGrounded = -1000;
-    }
-
-    const jumpReleased =
-      Phaser.Input.Keyboard.JustUp(this.cursors.up) ||
-      Phaser.Input.Keyboard.JustUp(this.keys.W) ||
-      Phaser.Input.Keyboard.JustUp(this.keys.SPACE);
-    if (jumpReleased && body.velocity.y < 0) {
-      this.player.setVelocityY(body.velocity.y * 0.5);
-    }
-
-      if (this.player.y > this.mapH + this.tileH * 3) this.respawn();
-      const scrollX = this.cameras.main.scrollX;
-      this.layerBack.tilePositionX  = scrollX * 0.1;  // far: moves slowly
-      this.layerFront.tilePositionX = scrollX * 0.3;  // nearer: moves faster
-    this.enemy.update(this.cursors)
+    const scrollX = this.cameras.main.scrollX;
+    this.layerBack.tilePositionX  = scrollX * 0.1;  // far: moves slowly
+    this.layerFront.tilePositionX = scrollX * 0.3;  // nearer: moves faster
+    this.enemy.update(this.cursors, this.time)
   }
 
   respawn() {
