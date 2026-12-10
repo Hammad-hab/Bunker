@@ -4,7 +4,32 @@ export class DamageSystem{
     //attacker (entity that initiated attack)
     //attacked (entity that is hit)
     //data (information about the type of attack, ex: data ={crit,damage,modifiers,knockback,isEffect,etc.})
+    /* 
+        example data pack:
+        data = {
+            damage: 10,
+            isCrit: true,
+            critMult: 2,
+            knockback: {x:50,y:50},
+            effect: {'type':'burn','duration':5,'dps':2}
+        }
+    */
     static dealDamage(attacker,attacked,data={}){
         //content tbd ill work on it after finishing entity class since my idea for it lowk needs that
+        if(!attacked || attacked.isDead) return;//edge case, null or dead
+
+        let damage = data.damage ?? 0;
+        if(data.isCrit) damage*=data.critMult ?? 1.5; 
+        attacked.takeDamage(damage);
+        if(data.knockback && !attacked.isDead){
+            const direction = Math.sign(attacked.x-attacker.x)  || 1;//knockback direction only on x axis, if for some reason same x it will just go right
+            attacked.setVelocityX(
+                direction * (data.knockback.x ?? 0)
+            );
+            attacked.setVelocityY(
+                -(data.knockback.y ?? 0)
+            )
+
+        }
     }
 }
