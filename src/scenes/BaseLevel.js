@@ -201,4 +201,18 @@ export class BaseLevel extends Phaser.Scene {
             y: this.spawnColumn.top - entityHeight - clearance,
         };
     }
+
+    respawn(){
+        this.player.setPosition(this.spawn.x, this.spawn.y);
+        this.player.setVelocity(0, 0);
+
+        //health
+        this.player.health = this.player.maxHealth;
+        this.player.isDead = false;
+
+        //physics
+        this.player.body.enable = true;
+        this.player.setActive(true);
+        this.player.setVisible(true);
+    }
 }

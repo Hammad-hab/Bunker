@@ -114,8 +114,9 @@ export class Level1 extends BaseLevel {
         
     }
 
-    respawn() {
+    //moved to baselevel
+    /*respawn() {
         this.player.setPosition(this.spawn.x, this.spawn.y);
         this.player.setVelocity(0, 0);
-    }
+    }*/ 
 }
