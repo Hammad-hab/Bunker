@@ -35,6 +35,7 @@ export class Preloader extends Phaser.Scene {
         this.load.on("progress", (progress) => {
             console.log("Loading: " + Math.round(progress * 100) + "%");
         });*/
+ 
     }
 
     create() {
@@ -51,6 +52,6 @@ export class Preloader extends Phaser.Scene {
         this.cache.bitmapFont.add('knighthawks', Phaser.GameObjects.RetroFont.Parse(this, config));
         */
         // When all the assets are loaded go to the next scene
-        this.scene.start("MainScene");
+        this.scene.start("StartMenu");
     }
 }
