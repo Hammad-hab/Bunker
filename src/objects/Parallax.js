@@ -6,8 +6,8 @@ export class Parallax extends Phaser.GameObjects.Container {
         super(scene, 0, 0)
         scene.add.existing(this)
         this.scene = scene
-        this.vw = vw 
-        this.vh = vh 
+        this.vw = vw
+        this.vh = vh
         this.minDepth = -1000
 
         this.layers = textures.map((t, i) => {
@@ -32,7 +32,7 @@ export class Parallax extends Phaser.GameObjects.Container {
             // sprite.setDepth(this.minDepth + i);
 
             // return { images, width, x: 0 }
-            return { images, width, scale, x: 0 } 
+            return { images, width, scale, x: 0, y: 0 }
         })
 
         this.speeds = speeds ? speeds : Array.from({
@@ -42,8 +42,10 @@ export class Parallax extends Phaser.GameObjects.Container {
 
     update() {
         const cam = this.scene.cameras.main
-        const maxScrollY = cam.getBounds().bottom - cam.height
-        const climbed = maxScrollY - cam.scrollY
+        // const maxScrollY = cam.getBounds().bottom - cam.height
+        // const climbed = maxScrollY - cam.scrollY
+        const maxTop = cam.getBounds().bottom - cam.worldView.height
+        const climbed = maxTop - cam.worldView.y
 
         const z = cam.zoom
         const hw = cam.width / 2
@@ -57,15 +59,17 @@ export class Parallax extends Phaser.GameObjects.Container {
             // layer.tilePositionX = this.speeds[i] * cam.scrollX
             layer.x = (this.speeds[i] * cam.scrollX) % layer.width
 
+            // layer.y = layer.baseY + climbed * ySpeed
+            layer.y = climbed * ySpeed // NEW
+
             layer.images.forEach((img, n) => {
                 // img.x = Math.round(n * layer.width - layer.x)
                 const screenX = Math.round(n * layer.width - layer.x) // NEW
                 img.setScale(layer.scale / z)
                 img.x = hw + (screenX - hw) / z - 10
-                img.y = worldY 
+                img.y = worldY + layer.y 
             })
-
-            // layer.y = layer.baseY + climbed * ySpeed
         })
+        console.log(climbed, cam.worldView.y, cam.getBounds().bottom, cam.worldView.height)
     }
 }

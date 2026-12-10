@@ -5,7 +5,7 @@ import { Parallax } from "../objects/Parallax";
 
 // null = scale the camera so the level's height fills the screen.
 // Or set a fixed number (e.g. 3) to override.
-const ZOOM = null;
+const ZOOM = 4;
 
 export class Level1 extends BaseLevel {
     constructor() {
@@ -64,10 +64,10 @@ export class Level1 extends BaseLevel {
 
     onLevelLoaded() {
         const th = this.tileH;
-        const playerW = Math.round(th * 0.6);
-        const playerH = Math.round(th * 0.9);
-        this.moveSpeed = th * 7;
-        this.jumpSpeed = th * 20;
+        const playerW = Math.round(th * 0.2);
+        const playerH = Math.round(th * 0.5);
+        this.moveSpeed = th * 2;
+        this.jumpSpeed = th * 15;
 
         // Uses a "PlayerStart" entity from LDtk if present, else the first solid column
         this.spawn = this.getSpawnPoint(playerH);
