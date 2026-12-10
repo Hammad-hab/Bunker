@@ -1,6 +1,7 @@
 import { Game } from "phaser";
 import { Preloader } from "./preloader";
 import { MainScene } from "./scenes/MainScene";
+import { StartMenu } from "./scenes/StartMenu";
 import { SplashScene } from "./scenes/SplashScene";
 import { Player } from "./objects/Player";
 import * as Phaser from 'phaser';
@@ -30,6 +31,7 @@ const config = {
     },
     scene: [
         Preloader,
+        StartMenu,
         // SplashScene,
         MainScene,
     ]
