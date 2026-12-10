@@ -11,6 +11,7 @@ class Parallax extends Phaser.GameObjects.Container {
             const source = this.scene.textures.get(t).getSourceImage()
             const sh = source.height
             const sprite = scene.add.tileSprite(0, 0, vw, sh, t)
+            // sprite.setTileScale();
             sprite.setOrigin(0, 0) // CENTRED!
             sprite.setScrollFactor(0) // why?
             // sprite.
@@ -28,11 +29,10 @@ class Parallax extends Phaser.GameObjects.Container {
         
             this.layers.forEach((layer, i) => {
                 const t = i / Math.max(1, this.layers.length - 1); // 0 = farthest, 1 = closest
-                const ySpeed = Phaser.Math.Linear(-0.1, 0.1, t); // NEW
-        
+                const ySpeed = Phaser.Math.Linear(-0.1, 0.1, t); 
                 layer.tilePositionX = this.speeds[i] * cam.scrollX;
                 // layer.y = layer.baseY + (maxScrollY - cam.scrollY) * this.speeds[i] * 0.3;
-                layer.y = layer.baseY + climbed * ySpeed; // NEW
+                layer.y = layer.baseY + climbed * ySpeed; 
             });
     }
 }

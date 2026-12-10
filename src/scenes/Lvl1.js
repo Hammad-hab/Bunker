@@ -13,11 +13,26 @@ export class Level1 extends BaseLevel {
     preloadExtra() {
         this.load.image("bg-00", "/bg00.png");
         this.load.image("bg-11", "/bg11.png");
-        this.load.spritesheet('sample-spritesheet-1', '/placeholders/walk.png', {
+        this.load.spritesheet('Run', '/placeholders/run.png', {
             frameWidth: 128,
             frameHeight: 128
         })
-        this.load.spritesheet('sample-spritesheet-2', '/placeholders/idle.png', {
+        this.load.spritesheet('Idle', '/placeholders/idle.png', {
+            frameWidth: 128,
+            frameHeight: 128
+        })
+
+        this.load.spritesheet('Attack', '/placeholders/attack.png', {
+            frameWidth: 128,
+            frameHeight: 128
+        })
+        this.load.spritesheet('Die', '/placeholders/dead.png', {
+            frameWidth: 128,
+            frameHeight: 128
+        })
+        
+        
+        this.load.spritesheet('Jump', '/placeholders/jump.png', {
             frameWidth: 128,
             frameHeight: 128
         })
@@ -70,6 +85,9 @@ export class Level1 extends BaseLevel {
         this.physics.add.overlap(this.player, this.spikes, () =>
             this.respawn(),
         );
+        this.physics.add.overlap(this.enemy, this.spikes, () => {
+            this.enemy.takeDamage(this.enemy.health); // instant death
+        });
 
         const cam = this.cameras.main;
         cam.setBounds(0, 0, this.mapW, this.mapH);
@@ -84,8 +102,10 @@ export class Level1 extends BaseLevel {
         if (!this.player) return;
 
         this.player.update(this.cursors, this.time);
-        this.enemy.update(this.cursors, this.time, this.player);
+        // this.enemy.update(this.cursors, this.time, this.player);
+        if (this.enemy.active) this.enemy.update(this.cursors, this.time, this.player);
         this.parallax.update();
+        
     }
 
     respawn() {

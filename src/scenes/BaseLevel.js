@@ -46,6 +46,7 @@ export class BaseLevel extends Phaser.Scene {
         this.mapUrl = config.mapUrl;
         this.tileNames = config.tileNames ?? DEFAULT_TILE_NAMES;
         this.tileUrl = config.tileUrl ?? DEFAULT_TILE_URL;
+        this.mapScale = 1; // NEW: Enemy and Parallax read this
         this.gravityTiles = config.gravityTiles ?? 35;
         this.boundsCollision = config.boundsCollision ?? [
             true,
@@ -166,6 +167,18 @@ export class BaseLevel extends Phaser.Scene {
                 }
             }
         }
+    }
+
+    // NEW: so Level1 and Enemy keep working
+    addSolidCollider(obj) {
+        this.physics.add.collider(obj, this.solids);
+    }
+
+    // NEW
+    isSolidAt(x, y) {
+        return this.physics
+            .overlapRect(x - 1, y - 1, 2, 2, false, true)
+            .some((body) => this.solids.contains(body.gameObject));
     }
 
     computeSpawnColumn() {
