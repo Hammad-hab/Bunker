@@ -13,7 +13,7 @@ import { Entity } from './Entity'; // NEW
 class Enemy extends Entity { // NEW
     constructor(scene, x, y) {
         // super(scene, x, y, '', 0);
-        super(scene, x, y, '')
+        super(scene, x, y, '',40)// 4th parameter is health
     
         // Entity does these now
         // scene.add.existing(this);
@@ -42,7 +42,7 @@ class Enemy extends Entity { // NEW
         // this.setCollideWorldBounds(true);
     }
 
-    takeDamage(amount) {
+    /*takeDamage(amount) {
         if (this.isDead) return;
         this.health -= amount;
         if (this.health > 0) return;
@@ -51,6 +51,16 @@ class Enemy extends Entity { // NEW
         this.body.stop();
         this.body.enable = false; 
         // this.once('animationcomplete-dead', () => this.destroy());
+        this.once('animationcomplete-dead', () => {
+            this.scene.time.delayedCall(2000, () => this.destroy()); // 2 seconds
+        });
+        this.play('dead');
+    }*/ 
+    
+    //replacement for takeDamage() method utilizing entity class's takeDamage() method instead
+    die(){
+        this.setVelocity(0,0)
+        this.body.enable = false; 
         this.once('animationcomplete-dead', () => {
             this.scene.time.delayedCall(2000, () => this.destroy()); // 2 seconds
         });
@@ -119,8 +129,6 @@ class Enemy extends Entity { // NEW
     setAnim(key) {
         if (this.anims.currentAnim?.key !== key) this.play(key);
     }
-
-
 
     canJump(dir) {
         if (!this.body.blocked.down && !this.body.touching.down) return false;

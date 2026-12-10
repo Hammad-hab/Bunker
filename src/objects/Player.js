@@ -76,8 +76,13 @@ export class Player extends Entity { // NEW
         // if (this.player.y > this.mapH + this.tileH * 3) this.respawn();
     }
     
-    handleHealth(){
-        //this is for, well, yk
-        //ill do it later as well
+    die(){
+      this.setVelocity(0,0);
+      this.body.enable = false;
+      //respawn
+
+      this.scene.time.delayedCall(1000,() => {//1 second
+        this.scene.respawn();//respawn method is in scenes
+      });
     }
 }

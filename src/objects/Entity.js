@@ -5,10 +5,21 @@ export class Entity extends Phaser.Physics.Arcade.Sprite {
         scene.physics.add.existing(this);
         this.setCollideWorldBounds(true);
         this.health = health;
+        this.maxHealth = health;
+        this.isDead = false;
     }
 
     takeDamage(amount) {
+        if(this.isDead) return;
+
         this.health -= amount;
-        if (this.health <= 0) this.destroy();
+        if (this.health <= 0) {
+            this.isDead = true;
+            this.die();
+        }
+    }
+
+    die() {
+        this.destroy();
     }
 }
