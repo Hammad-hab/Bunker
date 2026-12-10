@@ -1,5 +1,5 @@
 {
-    "activeFile": "Map.tmx",
+    "activeFile": "",
     "expandedProjectPaths": [
         ".",
         "assets"
@@ -14,8 +14,8 @@
             "scale": 0.6777,
             "selectedLayer": 0,
             "viewCenter": {
-                "x": 3249.2253209384685,
-                "y": 1274.1626088239634
+                "x": 3448.428508189464,
+                "y": 1363.435148295706
             }
         },
         "New.tsx": {
@@ -24,6 +24,7 @@
             "scaleInEditor": 0.22
         },
         "Tiled.tsx": {
+            "dynamicWrapping": true,
             "scaleInDock": 0.1258,
             "scaleInEditor": 0.1808
         },
@@ -43,8 +44,6 @@
     "map.lastUsedFormat": "tmx",
     "map.width": 100,
     "openFiles": [
-        "Tiled.tsx",
-        "Map.tmx"
     ],
     "project": "level.tiled-project",
     "recentFiles": [
