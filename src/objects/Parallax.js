@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 
 // yay seperate parallax class or smthn
-class Parallax extends Phaser.GameObjects.Container {
+export class Parallax extends Phaser.GameObjects.Container {
     constructor({ scene, vw, vh, textures, speeds }) {
         super(scene, 0, 0)
         scene.add.existing(this)
@@ -34,7 +34,5 @@ class Parallax extends Phaser.GameObjects.Container {
                 // layer.y = layer.baseY + (maxScrollY - cam.scrollY) * this.speeds[i] * 0.3;
                 layer.y = layer.baseY + climbed * ySpeed; 
             });
-    }
+            }
 }
-
-export {Parallax}

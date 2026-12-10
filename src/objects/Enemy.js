@@ -1,3 +1,4 @@
+
 /**
  * Base class, subsequent enemies should inherit from this
  */
