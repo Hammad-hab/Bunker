@@ -33,7 +33,6 @@ const config = {
     scene: [
         Preloader,
         StartMenu,
-        MainScene,
         Level1,
         // SplashScene,
     ]
