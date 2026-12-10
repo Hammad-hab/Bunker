@@ -43,8 +43,14 @@ export class Level1 extends BaseLevel {
             scene: this,
             vw: this.scale.width,
             vh: this.scale.height,
-            textures: ["bg-00", "bg-11"],
-            speeds: [0.1, 0.3],
+            textures: [
+                "bg-00",
+                "bg-11",
+                "bg-22",
+                "bg-33",
+                "bg-44",
+            ],
+            speeds: [0.05, 0.1, 0.2, 0.3, 0.45],
         });
     }
 

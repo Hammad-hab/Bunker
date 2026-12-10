@@ -73,7 +73,7 @@ class Enemy extends Entity { // NEW
             });
         }
 
-        if (!anims.exists('Die')) {
+        if (!anims.exists('dead')) {
             anims.create({
                 key: 'dead',
                 frames: anims.generateFrameNumbers('Die'),
