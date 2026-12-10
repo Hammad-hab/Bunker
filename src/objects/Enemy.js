@@ -22,16 +22,16 @@ class Enemy extends Entity { // NEW
         this.setOrigin(0.5, 0.5);
         this.attackActive = false
         this.stats = {
-            sight: 300,
-            loseRange: 1000,
-            walkSpeed: 200,
-            jumpTiles: -20,
-            jumpPower: 20,  
-            attackRange: 70,
+            sight: 100,
+            loseRange: 400,
+            walkSpeed: 50,
+            jumpTiles: -15,
+            jumpPower: 15,  
+            attackRange: 20,
         }
     
         const frame = scene.textures.getFrame('Run', 0);
-    
+        this.setScale(0.5)
         // this.body.setSize(frame.width-10, frame.height);
         // this.body.setOffset(0, 0);
         this.body.setSize(60, 58); // smaller?
