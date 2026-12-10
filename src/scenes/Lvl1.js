@@ -3,16 +3,24 @@ import { Enemy } from "../objects/Enemy";
 import { Player } from "../objects/Player";
 import { Parallax } from "../objects/Parallax";
 
-const ZOOM = 1;
+// null = scale the camera so the level's height fills the screen.
+// Or set a fixed number (e.g. 3) to override.
+const ZOOM = null;
 
 export class Level1 extends BaseLevel {
     constructor() {
-        super("Level1", { mapUrl: "/Map.json" });
+        super("Level1", {
+            mapUrl: "/maps/map.ldtk",
+            levelId: "Level_0",
+            decorLayers: ["Trees"], // drawn only, no collision
+            // LDtk stored "../Downloads/texture.png", which the browser can't reach.
+            // Load the atlases by file name from the same folder as the map.
+            tilesetUrl: (relPath) =>
+                "/maps/" + encodeURIComponent(relPath.split("/").pop()),
+        });
     }
 
     preloadExtra() {
-        this.load.image("bg-00", "/bg00.png");
-        this.load.image("bg-11", "/bg11.png");
         this.load.spritesheet('Run', '/placeholders/run.png', {
             frameWidth: 128,
             frameHeight: 128
@@ -61,6 +69,7 @@ export class Level1 extends BaseLevel {
         this.moveSpeed = th * 7;
         this.jumpSpeed = th * 20;
 
+        // Uses a "PlayerStart" entity from LDtk if present, else the first solid column
         this.spawn = this.getSpawnPoint(playerH);
 
         const g = this.make.graphics({ x: 0, y: 0 }, false);
@@ -84,10 +93,18 @@ export class Level1 extends BaseLevel {
             jumpSpeed: this.jumpSpeed,
             texture: "player",
         });
-        this.enemy = new Enemy(this, 600, 0);
+
+        // Uses an "Enemy" entity from LDtk if present, else the old hardcoded spot
+        const enemyStart = this.getEntities("Enemy")[0];
+        this.enemy = enemyStart
+            ? new Enemy(this, enemyStart.x, enemyStart.y)
+            : new Enemy(this, 600, 0);
 
         this.physics.add.collider(this.player, this.solids);
         this.physics.add.collider(this.enemy, this.solids);
+        // NEW: slope tiles have no box collider; these make bodies follow their surface
+        this.addSlopeCollider(this.player);
+        this.addSlopeCollider(this.enemy);
         this.physics.add.overlap(this.player, this.spikes, () =>
             this.respawn(),
         );
@@ -97,7 +114,7 @@ export class Level1 extends BaseLevel {
 
         const cam = this.cameras.main;
         cam.setBounds(0, 0, this.mapW, this.mapH);
-        cam.setZoom(ZOOM);
+        cam.setZoom(ZOOM ?? this.scale.height / this.mapH);
         cam.startFollow(this.player, true, 0.1, 0.1);
 
         this.cursors = this.input.keyboard.createCursorKeys();

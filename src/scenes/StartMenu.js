@@ -33,7 +33,7 @@ export class StartMenu extends Phaser.Scene {
         // `/bg-44.png`
         // );
 
-        BG_KEYS.forEach(key => this.load.image(key, `/${key}.png`)); // NEW
+        BG_KEYS.forEach(key => this.load.image(key, `/parallax/${key}.png`)); // NEW
     }
 
     create(){

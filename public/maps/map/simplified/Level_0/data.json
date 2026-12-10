@@ -1,0 +1,16 @@
+{
+	"identifier": "Level_0",
+	"uniqueIdentifer": "5d1b6430-e4f0-11f1-b022-5b04a36a99f9",
+	"x": 0,
+	"y": 0,
+	"width": 1408,
+	"height": 256,
+	"bgColor": "#696A79",
+	"neighbourLevels": [],
+	"customFields" : {},
+	"layers": [
+		"Tiles.png",
+		"Trees.png"
+	],
+	"entities" : {}
+}

@@ -1,4 +1,3 @@
-
 import Phaser from "phaser";
 
 // yay seperate parallax class or smthn
@@ -7,19 +6,20 @@ export class Parallax extends Phaser.GameObjects.Container {
         super(scene, 0, 0)
         scene.add.existing(this)
         this.scene = scene
+        this.vw = vw 
+        this.vh = vh 
         this.minDepth = -1000
 
         this.layers = textures.map((t, i) => {
             const source = this.scene.textures.get(t).getSourceImage()
             const sh = source.height
 
-            // const sprite = scene.add.tileSprite(0, 0, vw, sh, t)
             const scale = Math.ceil(vh / sh)
             const width = source.width * scale
 
             const images = Array.from(
                 { length: Math.ceil(vw / width) + 2 },
-                (_, n) => scene.add.image(n * width, vh, t)
+                (_, index) => scene.add.image(index * width, vh, t)
                     .setOrigin(0, 1)
                     .setScale(scale)
                     .setScrollFactor(0)
@@ -31,7 +31,8 @@ export class Parallax extends Phaser.GameObjects.Container {
             // sprite.baseY = sprite.y;
             // sprite.setDepth(this.minDepth + i);
 
-            return { images, width, x: 0 }
+            // return { images, width, x: 0 }
+            return { images, width, scale, x: 0 } 
         })
 
         this.speeds = speeds ? speeds : Array.from({
@@ -44,6 +45,11 @@ export class Parallax extends Phaser.GameObjects.Container {
         const maxScrollY = cam.getBounds().bottom - cam.height
         const climbed = maxScrollY - cam.scrollY
 
+        const z = cam.zoom
+        const hw = cam.width / 2
+        const hh = cam.height / 2
+        const worldY = hh + (this.vh - hh) / z
+
         this.layers.forEach((layer, i) => {
             const t = i / Math.max(1, this.layers.length - 1)
             const ySpeed = Phaser.Math.Linear(-0.1, 0.1, t)
@@ -52,7 +58,11 @@ export class Parallax extends Phaser.GameObjects.Container {
             layer.x = (this.speeds[i] * cam.scrollX) % layer.width
 
             layer.images.forEach((img, n) => {
-                img.x = Math.round(n * layer.width - layer.x)
+                // img.x = Math.round(n * layer.width - layer.x)
+                const screenX = Math.round(n * layer.width - layer.x) // NEW
+                img.setScale(layer.scale / z)
+                img.x = hw + (screenX - hw) / z - 10
+                img.y = worldY 
             })
 
             // layer.y = layer.baseY + climbed * ySpeed
