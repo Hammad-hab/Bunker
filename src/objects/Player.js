@@ -1,25 +1,29 @@
 import Phaser from 'phaser';
+import { Entity } from './Entity'; // NEW
 
-export class Player extends Phaser.Physics.Arcade.Sprite {
+// export class Player extends Phaser.Physics.Arcade.Sprite {
+export class Player extends Entity { // NEW
     constructor({scene, x, y, texture, moveSpeed, jumpSpeed}){//can add frame later for like animations and stuff
         super(scene,x,y,texture);
         
-        scene.add.existing(this)
-        this.scene = scene
-        scene.physics.add.existing(this)
+        // Entity does these now
+        // scene.add.existing(this)
+        // this.scene = scene
+        // scene.physics.add.existing(this)
 
         //physics constants and stuff
-        this.setCollideWorldBounds(true);
+        // this.setCollideWorldBounds(true);
 
         this.moveSpeed = moveSpeed
         this.jumpSpeed = jumpSpeed
+
 
         this.lastGrounded = -1000;
         this.lastJumpPressed = -1000;
         
         this.speed = 200; //measurement in pixels i think
         this.jumpForce = -10000; //to test
-        this.health = 100; //yeah idk what to do with this yet i just feel like we'll need it if we want enemies
+        // this.health = 100; //yeah idk what to do with this yet i just feel like we'll need it if we want enemies
     }
 
     update(cursors, time){//game loop area

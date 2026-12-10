@@ -38,7 +38,7 @@ export class Level1 extends BaseLevel {
         const playerW = Math.round(th * 0.6);
         const playerH = Math.round(th * 0.9);
         this.moveSpeed = th * 7;
-        this.jumpSpeed = th * 30;
+        this.jumpSpeed = th * 20;
 
         this.spawn = this.getSpawnPoint(playerH);
 
@@ -63,7 +63,7 @@ export class Level1 extends BaseLevel {
             jumpSpeed: this.jumpSpeed,
             texture: "player",
         });
-        this.enemy = new Enemy(this, 0, 0);
+        this.enemy = new Enemy(this, 600, 0);
 
         this.physics.add.collider(this.player, this.solids);
         this.physics.add.collider(this.enemy, this.solids);
@@ -84,7 +84,7 @@ export class Level1 extends BaseLevel {
         if (!this.player) return;
 
         this.player.update(this.cursors, this.time);
-        this.enemy.update(this.cursors, this.time);
+        this.enemy.update(this.cursors, this.time, this.player);
         this.parallax.update();
     }
 
