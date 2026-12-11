@@ -19,10 +19,12 @@ export class DamageSystem{
         if(!attacked || attacked.isDead) return;//edge case, null or dead
 
         let damage = data.damage ?? 0;
+
         if(data.isCrit) damage*=data.critMult ?? 1.5; 
+        
         attacked.takeDamage(damage);
         if(data.knockback && !attacked.isDead){
-            const direction = Math.sign(attacked.x-attacker.x)  || 1;//knockback direction only on x axis, if for some reason same x it will just go right
+            const direction = attacker ? Math.sign(attacked.x-attacker.x)  || 1: 1;//knockback direction only on x axis, if for some reason same x it will just go right
             attacked.setVelocityX(
                 direction * (data.knockback.x ?? 0)
             );
@@ -31,5 +33,6 @@ export class DamageSystem{
             )
 
         }
+        return true;
     }
 }

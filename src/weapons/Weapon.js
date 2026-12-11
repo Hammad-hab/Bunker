@@ -11,20 +11,23 @@ export class Weapon{
         this.range = range;
         this.ammo = ammo;
         this.maxAmmo = maxAmmo;
-        this.lastAttack = 0;
+        this.lastAttack = -Infinity;
     }
 
     canAttack(currentTime){
         return currentTime - this.lastAttack >= this.cooldown
         && this.ammo > 0; //super basic interpretation of attack speed
-
     }
 
     attack(currentTime){
         if(!this.canAttack(currentTime)) return false;
 
         this.lastAttack = currentTime;
-        this.ammo--;
+        if(this.ammo!==Infinity)this.ammo--;
         return true;
+    }
+
+    reload(){
+        this.ammo = this.maxAmmo;
     }
 }
