@@ -4,6 +4,7 @@ import { Player } from "../objects/Player";
 import { Parallax } from "../objects/Parallax";
 
 const ZOOM = 1;
+const BG_KEYS = ['bg-00', 'bg-11', 'bg-22', 'bg-33', 'bg-44'];
 
 export class Level1 extends BaseLevel {
     constructor() {
@@ -11,8 +12,10 @@ export class Level1 extends BaseLevel {
     }
 
     preloadExtra() {
-        this.load.image("bg-00", "/bg00.png");
-        this.load.image("bg-11", "/bg11.png");
+        // this.load.image("bg-00", "/bg00.png");
+        // this.load.image("bg-11", "/bg11.png");
+        BG_KEYS.forEach(key => this.load.image(key, `/${key}.png`));
+
         this.load.spritesheet('Run', '/placeholders/run.png', {
             frameWidth: 128,
             frameHeight: 128
@@ -36,6 +39,10 @@ export class Level1 extends BaseLevel {
             frameWidth: 128,
             frameHeight: 128
         })
+        this.load.spritesheet('Makarov','weapons/makarov.png',{
+            frameWidth: 128,
+            frameHeight: 88
+        });
     }
 
     createBackground() {
@@ -83,6 +90,7 @@ export class Level1 extends BaseLevel {
             moveSpeed: this.moveSpeed,
             jumpSpeed: this.jumpSpeed,
             texture: "player",
+            weaponName: 'Makarov'
         });
         this.enemy = new Enemy(this, 600, 0);
 

@@ -67,6 +67,7 @@ export class BaseLevel extends Phaser.Scene {
     create() {
         this.loadLevel();
         this.onLevelLoaded();
+        console.log('level loaded:', this.levelKey);
     }
 
     update(time, delta) {

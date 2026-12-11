@@ -3,8 +3,13 @@ import { Entity } from './Entity'; // NEW
 
 // export class Player extends Phaser.Physics.Arcade.Sprite {
 export class Player extends Entity { // NEW
-    constructor({scene, x, y, texture, moveSpeed, jumpSpeed}){//can add frame later for like animations and stuff
+    constructor({scene, x, y, texture, moveSpeed, jumpSpeed, weaponName}){//can add frame later for like animations and stuff
         super(scene,x,y,texture);
+
+        //weapon
+        this.weaponName= weaponName;
+        this.weaponVisual = scene.add.sprite(x,y,weaponName,0).setOrigin(.5,.5).setDepth(this.depth+1).setScale(.35);
+        //so the sprite is like way too big... so scale them down here, lets be consistent with other weapon sprites too please
         
         // Entity does these now
         // scene.add.existing(this)
@@ -22,14 +27,14 @@ export class Player extends Entity { // NEW
         this.lastJumpPressed = -1000;
         
         this.speed = 200; //measurement in pixels i think
-        this.jumpForce = -10000; //to test
+        this.jumpForce = -500; //to test
         // this.health = 100; //yeah idk what to do with this yet i just feel like we'll need it if we want enemies
     }
 
     update(cursors, time){//game loop area
-        super.update(cursors, time);
+        //super.update(cursors, time);
         this.handleMovement(cursors, time);
-        this.handleHealth();
+        this.updateWeaponVisual();
     }
 
     //TODO
@@ -84,5 +89,20 @@ export class Player extends Entity { // NEW
       this.scene.time.delayedCall(1000,() => {//1 second
         this.scene.respawn();//respawn method is in scenes
       });
+    }
+
+    updateWeaponVisual(){
+      const pointer = this.scene.input.activePointer;
+      const angle = Phaser.Math.Angle.Between(this.x,this.y,pointer.worldX,pointer.worldY);
+
+      this.setFlipX(Math.cos(angle)<0);
+      const distance = 12;//distance (in px)
+
+      this.weaponVisual.setPosition(this.x + Math.cos(angle)*distance, this.y + Math.sin(angle)*distance);//follow palyer
+
+      //to make sure it isnt upside when facing right
+      this.weaponVisual.setRotation(angle-Math.PI);//sprite faces left so rotate 1 pi radians
+      this.weaponVisual.setFlipY(Math.cos(angle)>0);
+      
     }
 }
