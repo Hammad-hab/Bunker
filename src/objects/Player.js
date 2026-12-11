@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { Entity } from './Entity'; // NEW
+import { weaponSystem } from '../systems/WeaponSystem.js'; // NEW
+
 
 // export class Player extends Phaser.Physics.Arcade.Sprite {
 export class Player extends Entity { // NEW
@@ -9,6 +11,7 @@ export class Player extends Entity { // NEW
         //weapon
         this.weaponName= weaponName;
         this.weaponVisual = scene.add.sprite(x,y,weaponName,0).setOrigin(.5,.5).setDepth(this.depth+1).setScale(.35);
+        this.weaponSystem = new weaponSystem(this,weaponName);
         //so the sprite is like way too big... so scale them down here, lets be consistent with other weapon sprites too please
         
         // Entity does these now
@@ -35,6 +38,7 @@ export class Player extends Entity { // NEW
         //super.update(cursors, time);
         this.handleMovement(cursors, time);
         this.updateWeaponVisual();
+        this.weaponSystem.update(time.now);
     }
 
     //TODO

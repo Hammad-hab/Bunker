@@ -1,12 +1,12 @@
-import Weapon from '../weapons/Weapon.js';
-import weapons from '../weapons/weapons.js';
-import DamageSystem from './DamageSystem.js';
+import {Weapon} from '../weapons/Weapon.js';
+import {weapons} from '../weapons/weapons.js';
+import {DamageSystem} from './DamageSystem.js';
 import Phaser from 'phaser';
 
 export class weaponSystem{
     constructor(player,weaponName){
         this.player = player;
-        this.scene = scene;
+        this.scene = player.scene;
 
         const weaponData = weapons[weaponName];
         if(!weaponData) throw new Error('thats not real ${weaponName} doesn\'t exist');
@@ -16,8 +16,8 @@ export class weaponSystem{
 
     update(currentTime){
         const pointer = this.scene.input.activePointer;
-        if(pointer.isLeftButtonDown()){
-            
+        if(pointer.leftButtonDown()){
+            this.tryAttack(currentTime,pointer);
         }
     }
 
@@ -35,6 +35,8 @@ export class weaponSystem{
 
         const endX = startX + Math.cos(angle) * attackDistance;
         const endY = startY + Math.sin(angle) * attackDistance;
+
+        this.showAttackLine(startX,startY,endX,endY);
         //raycast
         const attackLine = new Phaser.Geom.Line(startX, startY, endX, endY);
         if(!this.weapon.attack(currentTime)) return;
@@ -42,7 +44,7 @@ export class weaponSystem{
 
         for(const enemy of enemies){
             if(!enemy || !enemy.active || enemy.isDead) continue;
-            const hit = phaser.Geom.Intersects.LineToRectangle(attackLine, enemy.getBounds());
+            const hit = Phaser.Geom.Intersects.LineToRectangle(attackLine, enemy.getBounds());
 
             if(!hit) continue;
 
@@ -58,4 +60,24 @@ export class weaponSystem{
             break;
         }
     }
+
+    showAttackLine(startX,startY,endX,endY){
+        const graphics = this.scene.add.graphics();
+        const width = Phaser.Math.Between(2,6);
+        graphics.lineStyle(width, 0xF9CF57, .9);
+
+        graphics.beginPath();
+        graphics.moveTo(startX, startY);
+        graphics.lineTo(endX, endY);
+        graphics.strokePath();
+
+        graphics.setDepth(1000);
+
+        this.scene.tweens.add({
+            targets: graphics,
+            alpha: 0,
+            duration: 100,
+            onComplete: () => {graphics.destroy();}
+        })
+    }        
 }

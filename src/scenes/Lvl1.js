@@ -2,6 +2,7 @@ import { BaseLevel } from "./BaseLevel";
 import { Enemy } from "../objects/Enemy";
 import { Player } from "../objects/Player";
 import { Parallax } from "../objects/Parallax";
+import {weaponSystem} from '../systems/WeaponSystem.js'; // NEW
 
 const ZOOM = 1;
 const BG_KEYS = ['bg-00', 'bg-11', 'bg-22', 'bg-33', 'bg-44'];
@@ -90,7 +91,7 @@ export class Level1 extends BaseLevel {
             moveSpeed: this.moveSpeed,
             jumpSpeed: this.jumpSpeed,
             texture: "player",
-            weaponName: 'Makarov'
+            weaponName: 'makarov'
         });
         this.enemy = new Enemy(this, 600, 0);
 
