@@ -3,14 +3,23 @@ import Phaser from "phaser";
 const FLIP_X = 1;
 const FLIP_Y = 2;
 
+// Draw order: parallax < background tiles < everything else (blocks, player, enemies)
+const PARALLAX_DEPTH = -1000;
+const BACKGROUND_DEPTH = -100;
+
 // Maps LDtk enum value ids (set via "Enum tags" on a tileset) to tile behaviour.
-// Anything without a tag is "solid". Compared case-insensitively.
+// Anything without a tag is "decor" (no collision). Compared case-insensitively.
 const DEFAULT_TILE_TYPES = {
-    decor: "decor",
+    collidable: "solid",
     hazard: "hazard",
     spike: "hazard",
+    decor: "decor",
+    background: "background", // no collision, always behind blocks and player
     ignore: "ignore",
-    solid: "solid",
+    spawn: "spawn", // marks where the player starts (not drawn)
+    playerspawn: "spawn",
+    player_spawn: "spawn",
+    playerstart: "spawn",
 };
 
 // Slope surface height at the tile's LEFT and RIGHT edge, as a fraction of the tile
@@ -30,6 +39,7 @@ export class BaseLevel extends Phaser.Scene {
      *   tilesetUrl      (relPath, tilesetDef) => url. Default: relPath resolved against mapUrl
      *   tileTypes       override of enum-tag -> type map
      *   decorLayers     layer identifiers whose tiles are always decor (no collision)
+     *   backgroundLayers  layer identifiers drawn entirely as background (default: "Background")
      *   slopeShapes     override of enum-tag -> [leftY, rightY] slope map
      *   gravityTiles, boundsCollision as before
      */
@@ -47,6 +57,9 @@ export class BaseLevel extends Phaser.Scene {
                 ).href);
         this.tileTypes = config.tileTypes ?? DEFAULT_TILE_TYPES;
         this.decorLayers = new Set(config.decorLayers ?? []);
+        this.backgroundLayers = new Set(
+            config.backgroundLayers ?? ["Background"],
+        );
         this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
         this.slopes = new Map(); // "col,row" -> { left, right }
         this.slopeBodies = new Set(); // game objects that walk on slopes
@@ -121,8 +134,11 @@ export class BaseLevel extends Phaser.Scene {
 
     // Override for custom rules. `tileId` is the index in the tileset grid.
     getTileType(tileId, tilesetInfo, layer) {
+        // the spawn marker works on any layer, including decor and background
+        if (tilesetInfo.typeById.get(tileId) === "spawn") return "spawn";
+        if (this.backgroundLayers.has(layer.__identifier)) return "background";
         if (this.decorLayers.has(layer.__identifier)) return "decor";
-        return tilesetInfo.typeById.get(tileId) ?? "solid";
+        return tilesetInfo.typeById.get(tileId) ?? "decor";
     }
 
     loadLevel() {
@@ -158,7 +174,8 @@ export class BaseLevel extends Phaser.Scene {
         const firstTileLayer = level.layerInstances.find(
             (l) =>
                 l.__tilesetDefUid != null &&
-                !this.decorLayers.has(l.__identifier),
+                !this.decorLayers.has(l.__identifier) &&
+                !this.backgroundLayers.has(l.__identifier),
         );
         const grid = firstTileLayer?.__gridSize ?? project.defaultGridSize;
         this.tileW = grid;
@@ -167,6 +184,10 @@ export class BaseLevel extends Phaser.Scene {
         this.mapH = level.pxHei;
 
         this.createBackground();
+        // Push whatever createBackground() added to the very back
+        for (const obj of this.children.list.slice()) {
+            obj.setDepth?.(PARALLAX_DEPTH + obj.depth);
+        }
         this.setupPhysicsWorld();
         this.buildTiles(level);
         this.collectEntities(level);
@@ -177,7 +198,7 @@ export class BaseLevel extends Phaser.Scene {
                 `[BaseLevel] "${level.identifier}" produced no solid tiles ` +
                     `(${level.layerInstances.length} layers, ` +
                     `${this.project.defs.tilesets.length} tilesets defined). ` +
-                    `Nothing will collide, so entities will fall.`,
+                    `Are any tiles tagged "Collidable"? Without them, entities will fall.`,
             );
         }
     }
@@ -199,7 +220,11 @@ export class BaseLevel extends Phaser.Scene {
                 }
                 const type = this.tileTypes[key];
                 if (!type) continue;
-                for (const id of tag.tileIds) typeById.set(id, type);
+                for (const id of tag.tileIds) {
+                    // "Collidable" never overrides a more specific tag (hazard, slope, etc.)
+                    if (type === "solid" && typeById.has(id)) continue;
+                    typeById.set(id, type);
+                }
             }
             // Custom data on a tile, e.g. "slope 1 0.5" = left edge at the bottom,
             // right edge halfway up (a gentle slope).
@@ -233,6 +258,7 @@ export class BaseLevel extends Phaser.Scene {
 
     buildTiles(level) {
         this.columnTop = new Map();
+        this.spawnTile = null;
 
         // LDtk lists layers top-most first, so draw in reverse
         const layers = [...level.layerInstances].reverse();
@@ -256,6 +282,11 @@ export class BaseLevel extends Phaser.Scene {
 
                 const type = this.getTileType(tileId, info, layer);
                 if (type === "ignore") continue;
+                if (type === "spawn") {
+                    // the player's feet go at the bottom centre of this tile
+                    this.spawnTile ??= { x: x + layer.__gridSize / 2, bottom: y };
+                    continue;
+                }
 
                 const decorate = (img) =>
                     img
@@ -264,7 +295,13 @@ export class BaseLevel extends Phaser.Scene {
                         .setAlpha((t.a ?? 1) * (layer.__opacity ?? 1))
                         .setDepth(depth);
 
-                if (type === "decor") {
+                if (type === "background") {
+                    this.decor.add(
+                        decorate(this.add.image(x, y, texKey, frame)).setDepth(
+                            BACKGROUND_DEPTH + depth,
+                        ),
+                    );
+                } else if (type === "decor") {
                     this.decor.add(
                         decorate(this.add.image(x, y, texKey, frame)),
                     );
@@ -409,7 +446,13 @@ export class BaseLevel extends Phaser.Scene {
     }
 
     getSpawnPoint(entityHeight = 0, clearance = 20) {
-        // Prefer an entity named "PlayerStart" placed in LDtk
+        if (this.spawnTile) {
+            return {
+                x: this.spawnTile.x,
+                y: this.spawnTile.bottom - entityHeight,
+            };
+        }
+        // Otherwise an entity named "PlayerStart" placed in LDtk
         const start = this.getEntities("PlayerStart")[0];
         if (start) {
             return {
