@@ -21,7 +21,9 @@ class Enemy extends Entity { // NEW
         // scene.physics.add.existing(this);
         this.oldSign = 0
         this.setOrigin(0.5, 0.5);
-        this.attackActive = false
+        this.attackActive = false;
+        this.lastAttack = -Infinity;
+        this.attackCooldown = 800; // milliseconds
         this.stats = {
             sight: 300,
             loseRange: 1000,
@@ -31,7 +33,7 @@ class Enemy extends Entity { // NEW
             attackRange: 70,
         }
     
-        const frame = scene.textures.getFrame('Run', 0);
+        //const frame = scene.textures.getFrame('Run', 0);
     
         // this.body.setSize(frame.width-10, frame.height);
         // this.body.setOffset(0, 0);
@@ -197,6 +199,14 @@ class Enemy extends Entity { // NEW
                 // this.x -= 1 * sign
                 if (inReach) { // NEW: stop and attack
                     this.setVelocityX(0)
+                    const now = this.scene.time.now;
+                    if (now -this.lastAttack > this.attackCooldown){
+                        this.lastAttack = now;
+                        DamageSystem.dealDamage(this,player,{
+                            damage: 10,
+                            knockback: {x: 40, y: 20}
+                        })
+                    }
                 } else {
                     if (this.canJump(-sign)) {
                         // this.setVelocityY(this.stats.jumpTiles * this.scene.tileH); // just enough for about 2 tiles
