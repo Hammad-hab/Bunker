@@ -36,7 +36,7 @@ export class Level1 extends BaseLevel {
         })
         
         
-        this.load.spritesheet('Jump', '/placeholders/jump.png', {
+        this.load.spritesheet('Jump', '/placeholders/Jump.png', {
             frameWidth: 128,
             frameHeight: 128
         })
@@ -93,12 +93,30 @@ export class Level1 extends BaseLevel {
             texture: "player",
             weaponName: 'makarov'
         });
+        this.ammoText = this.add.text(20, 50, '', {
+            fontSize: '24px',
+            fill: 0xffffff,
+            backroundColor: '#000000'
+        }).setScrollFactor(0)
+        this.healthText = this.add.text(20,20,'',{
+            fontSize:'24px',
+            fill:0xffffff,
+            backroundColor:'#000000'
+        }).setScrollFactor(0)
+        this.events.on('playerHealthChanged',() => {
+            this.healthText.setText(
+                `Health: ${this.player.health}/${this.player.maxHealth}`
+            );
+        });
+        this.events.emit('playerHealthChanged');
         this.enemy = new Enemy(this, 600, 0);
+        this.enemyHealthBar=this.add.rectangle(this.enemy.x,this.enemy.y-50,100,10,0xff0000).setOrigin(0.5,0.5).setDepth(10);
+        this.enemyFillHealthBar=this.add.rectangle(this.enemy.x,this.enemy.y-50,100,10,0x00ff00).setOrigin(0.5,0.5).setDepth(11);
 
         this.physics.add.collider(this.player, this.solids);
         this.physics.add.collider(this.enemy, this.solids);
         this.physics.add.overlap(this.player, this.spikes, () =>
-            this.takeDamage(this.player.health),
+            this.player.takeDamage(this.player.health),
         );
         this.physics.add.overlap(this.enemy, this.spikes, () => {
             this.enemy.takeDamage(this.enemy.health); // instant death
@@ -115,10 +133,23 @@ export class Level1 extends BaseLevel {
 
     updateLevel() {
         if (!this.player) return;
+        const weapon = this.player.weaponSystem.weapon;
+        this.ammoText.setText(`Ammo: ${weapon.ammo}/${weapon.maxAmmo}`);
 
         this.player.update(this.cursors, this.time);
         // this.enemy.update(this.cursors, this.time, this.player);
         if (this.enemy.active) this.enemy.update(this.cursors, this.time, this.player);
+        if(this.enemy.active){
+            const ratio = Phaser.Math.Clamp(this.enemy.health / this.enemy.maxHealth, 0, 1);
+            const x = this.enemy.x-25;
+            const y = this.enemy.y-48;
+
+            this.enemyHealthBar.setPosition(x,y);
+            this.enemyFillHealthBar.setPosition(x,y).setDisplaySize(50*ratio,6);
+        }else{
+            this.enemyHealthBar.setVisible(false);
+            this.enemyFillHealthBar.setVisible(false);
+        }
         this.parallax.update();
         
     }

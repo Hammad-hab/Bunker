@@ -33,7 +33,7 @@ class Enemy extends Entity { // NEW
             attackRange: 70,
         }
     
-        //const frame = scene.textures.getFrame('Run', 0);
+        const frame = scene.textures.getFrame('Run', 0);
     
         // this.body.setSize(frame.width-10, frame.height);
         // this.body.setOffset(0, 0);
@@ -126,6 +126,14 @@ class Enemy extends Entity { // NEW
                 frameRate: 10,
                 repeat: 0
             });
+        }
+
+        for (const key of ['idle', 'run', 'attack', 'jump', 'dead']) {  
+            const anim = anims.get(key);
+            console.log(key,
+                'exists:', !!anim,
+                'frames:', anim?frames.length:0
+            )
         }
     }
 
@@ -221,10 +229,10 @@ class Enemy extends Entity { // NEW
         if (!onGround) this.setAnim('jump')
         else if (this.attackActive && inReach) {
             this.setAnim('attack');
-            DamageSystem.dealDamage(this, player, {
+            /*DamageSystem.dealDamage(this, player, {
                 damage: 10,
                 knockback: { x: 40, y: 20 }
-            });
+            });*/
         }
         else if (this.attackActive) this.setAnim('run')
         else this.setAnim('idle')

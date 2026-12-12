@@ -17,7 +17,9 @@ export class Entity extends Phaser.Physics.Arcade.Sprite {
         //edge cases
         if(!Number.isFinite(amount) || amount <= 0) return;
 
-        this.health = Math.max(0,Math.min(this.maxHealth, this.Health-amount));//revised for edge cases
+        this.health = Math.max(0,Math.min(this.maxHealth, this.health-amount));//revised for edge cases
+
+        this.scene.events.emit('playerHealthChanged', this.health, this.maxHealth);
         if (this.health <= 0) {
             this.isDead = true;
             this.die();

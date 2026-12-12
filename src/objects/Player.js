@@ -12,6 +12,8 @@ export class Player extends Entity { // NEW
         this.weaponName= weaponName;
         this.weaponVisual = scene.add.sprite(x,y,weaponName,0).setOrigin(.5,.5).setDepth(this.depth+1).setScale(.35);
         this.weaponSystem = new weaponSystem(this,weaponName);
+        this.reloadKey = scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+
         //so the sprite is like way too big... so scale them down here, lets be consistent with other weapon sprites too please
         
         // Entity does these now
@@ -39,6 +41,9 @@ export class Player extends Entity { // NEW
         this.handleMovement(cursors, time);
         this.updateWeaponVisual();
         this.weaponSystem.update(time.now);
+      if (Phaser.Input.Keyboard.JustDown(this.reloadKey)) {
+        this.weaponSystem.weapon.reload();
+      }
     }
 
     //TODO
