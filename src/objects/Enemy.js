@@ -4,6 +4,7 @@
  */
 import Phaser from "phaser";
 import { Entity } from './Entity'; // NEW
+import { DamageSystem } from '../systems/DamageSystem.js'; // NEW
 
 // TODO: rn it's still controlled by the players input
 // I spent too much time building BaseLevel, I'll probably get back to this
@@ -13,7 +14,7 @@ import { Entity } from './Entity'; // NEW
 class Enemy extends Entity { // NEW
     constructor(scene, x, y) {
         // super(scene, x, y, '', 0);
-        super(scene, x, y, '',40)// 4th parameter is health
+        super(scene, x, y, 'Idle',40)// 4th parameter is health
     
         // Entity does these now
         // scene.add.existing(this);
@@ -208,7 +209,13 @@ class Enemy extends Entity { // NEW
 
         // NEW: one place decides the animation
         if (!onGround) this.setAnim('jump')
-        else if (this.attackActive && inReach) this.setAnim('attack')
+        else if (this.attackActive && inReach) {
+            this.setAnim('attack');
+            DamageSystem.dealDamage(this, player, {
+                damage: 10,
+                knockback: { x: 40, y: 20 }
+            });
+        }
         else if (this.attackActive) this.setAnim('run')
         else this.setAnim('idle')
     }

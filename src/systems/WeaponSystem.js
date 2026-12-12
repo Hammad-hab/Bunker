@@ -11,7 +11,7 @@ export class weaponSystem{
         const weaponData = weapons[weaponName];
         if(!weaponData) throw new Error('thats not real ${weaponName} doesn\'t exist');
 
-        this.weapon = new Weapon(this.scene,weaponData);
+        this.weapon = new Weapon(weaponData);
     }
 
     update(currentTime){
@@ -30,11 +30,11 @@ export class weaponSystem{
 
         //aiming and shooting
         const angle = Phaser.Math.Angle.Between(startX, startY, pointer.worldX, pointer.worldY);
-        const distance = Phaser.Math.Distance.Between(startX,startY,pointer.worldX,pointer.worldY);
-        const attackDistance = Math.min(distance,this.weapon.range);
+        //const distance = Phaser.Math.Distance.Between(startX,startY,pointer.worldX,pointer.worldY);
+        //const attackDistance = Math.min(distance,this.weapon.range);
 
-        const endX = startX + Math.cos(angle) * attackDistance;
-        const endY = startY + Math.sin(angle) * attackDistance;
+        const endX = startX + Math.cos(angle) * this.weapon.range;
+        const endY = startY + Math.sin(angle) * this.weapon.range;
 
         this.showAttackLine(startX,startY,endX,endY);
         //raycast

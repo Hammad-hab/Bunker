@@ -40,7 +40,7 @@ export class Level1 extends BaseLevel {
             frameWidth: 128,
             frameHeight: 128
         })
-        this.load.spritesheet('Makarov','weapons/makarov.png',{
+        this.load.spritesheet('makarov','weapons/makarov.png',{
             frameWidth: 128,
             frameHeight: 88
         });
@@ -98,7 +98,7 @@ export class Level1 extends BaseLevel {
         this.physics.add.collider(this.player, this.solids);
         this.physics.add.collider(this.enemy, this.solids);
         this.physics.add.overlap(this.player, this.spikes, () =>
-            this.respawn(),
+            this.takeDamage(this.player.health),
         );
         this.physics.add.overlap(this.enemy, this.spikes, () => {
             this.enemy.takeDamage(this.enemy.health); // instant death
