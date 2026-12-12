@@ -2,8 +2,10 @@ import { BaseLevel } from "./BaseLevel";
 import { Enemy } from "../objects/Enemy";
 import { Player } from "../objects/Player";
 import { Parallax } from "../objects/Parallax";
+import {weaponSystem} from '../systems/WeaponSystem.js'; // NEW
 
 const ZOOM = 1;
+const BG_KEYS = ['bg-00', 'bg-11', 'bg-22', 'bg-33', 'bg-44'];
 
 export class Level1 extends BaseLevel {
     constructor() {
@@ -11,8 +13,10 @@ export class Level1 extends BaseLevel {
     }
 
     preloadExtra() {
-        this.load.image("bg-00", "/bg00.png");
-        this.load.image("bg-11", "/bg11.png");
+        // this.load.image("bg-00", "/bg00.png");
+        // this.load.image("bg-11", "/bg11.png");
+        BG_KEYS.forEach(key => this.load.image(key, `/${key}.png`));
+
         this.load.spritesheet('Run', '/placeholders/run.png', {
             frameWidth: 128,
             frameHeight: 128
@@ -32,10 +36,14 @@ export class Level1 extends BaseLevel {
         })
         
         
-        this.load.spritesheet('Jump', '/placeholders/jump.png', {
+        this.load.spritesheet('Jump', '/placeholders/Jump.png', {
             frameWidth: 128,
             frameHeight: 128
         })
+        this.load.spritesheet('makarov','weapons/makarov.png',{
+            frameWidth: 128,
+            frameHeight: 88
+        });
     }
 
     createBackground() {
@@ -83,13 +91,32 @@ export class Level1 extends BaseLevel {
             moveSpeed: this.moveSpeed,
             jumpSpeed: this.jumpSpeed,
             texture: "player",
+            weaponName: 'makarov'
         });
+        this.ammoText = this.add.text(20, 50, '', {
+            fontSize: '24px',
+            fill: 0xffffff,
+            backroundColor: '#000000'
+        }).setScrollFactor(0)
+        this.healthText = this.add.text(20,20,'',{
+            fontSize:'24px',
+            fill:0xffffff,
+            backroundColor:'#000000'
+        }).setScrollFactor(0)
+        this.events.on('playerHealthChanged',() => {
+            this.healthText.setText(
+                `Health: ${this.player.health}/${this.player.maxHealth}`
+            );
+        });
+        this.events.emit('playerHealthChanged');
         this.enemy = new Enemy(this, 600, 0);
+        this.enemyHealthBar=this.add.rectangle(this.enemy.x,this.enemy.y-50,100,10,0xff0000).setOrigin(0.5,0.5).setDepth(10);
+        this.enemyFillHealthBar=this.add.rectangle(this.enemy.x,this.enemy.y-50,100,10,0x00ff00).setOrigin(0.5,0.5).setDepth(11);
 
         this.physics.add.collider(this.player, this.solids);
         this.physics.add.collider(this.enemy, this.solids);
         this.physics.add.overlap(this.player, this.spikes, () =>
-            this.respawn(),
+            this.player.takeDamage(this.player.health),
         );
         this.physics.add.overlap(this.enemy, this.spikes, () => {
             this.enemy.takeDamage(this.enemy.health); // instant death
@@ -106,16 +133,30 @@ export class Level1 extends BaseLevel {
 
     updateLevel() {
         if (!this.player) return;
+        const weapon = this.player.weaponSystem.weapon;
+        this.ammoText.setText(`Ammo: ${weapon.ammo}/${weapon.maxAmmo}`);
 
         this.player.update(this.cursors, this.time);
         // this.enemy.update(this.cursors, this.time, this.player);
         if (this.enemy.active) this.enemy.update(this.cursors, this.time, this.player);
+        if(this.enemy.active){
+            const ratio = Phaser.Math.Clamp(this.enemy.health / this.enemy.maxHealth, 0, 1);
+            const x = this.enemy.x-25;
+            const y = this.enemy.y-48;
+
+            this.enemyHealthBar.setPosition(x,y);
+            this.enemyFillHealthBar.setPosition(x,y).setDisplaySize(50*ratio,6);
+        }else{
+            this.enemyHealthBar.setVisible(false);
+            this.enemyFillHealthBar.setVisible(false);
+        }
         this.parallax.update();
         
     }
 
-    respawn() {
+    //moved to baselevel
+    /*respawn() {
         this.player.setPosition(this.spawn.x, this.spawn.y);
         this.player.setVelocity(0, 0);
-    }
+    }*/ 
 }

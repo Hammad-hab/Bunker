@@ -4,6 +4,7 @@
  */
 import Phaser from "phaser";
 import { Entity } from './Entity'; // NEW
+import { DamageSystem } from '../systems/DamageSystem.js'; // NEW
 
 // TODO: rn it's still controlled by the players input
 // I spent too much time building BaseLevel, I'll probably get back to this
@@ -13,14 +14,16 @@ import { Entity } from './Entity'; // NEW
 class Enemy extends Entity { // NEW
     constructor(scene, x, y) {
         // super(scene, x, y, '', 0);
-        super(scene, x, y, '')
+        super(scene, x, y, 'Idle',40)// 4th parameter is health
     
         // Entity does these now
         // scene.add.existing(this);
         // scene.physics.add.existing(this);
         this.oldSign = 0
         this.setOrigin(0.5, 0.5);
-        this.attackActive = false
+        this.attackActive = false;
+        this.lastAttack = -Infinity;
+        this.attackCooldown = 800; // milliseconds
         this.stats = {
             sight: 300,
             loseRange: 1000,
@@ -42,7 +45,7 @@ class Enemy extends Entity { // NEW
         // this.setCollideWorldBounds(true);
     }
 
-    takeDamage(amount) {
+    /*takeDamage(amount) {
         if (this.isDead) return;
         this.health -= amount;
         if (this.health > 0) return;
@@ -51,6 +54,16 @@ class Enemy extends Entity { // NEW
         this.body.stop();
         this.body.enable = false; 
         // this.once('animationcomplete-dead', () => this.destroy());
+        this.once('animationcomplete-dead', () => {
+            this.scene.time.delayedCall(2000, () => this.destroy()); // 2 seconds
+        });
+        this.play('dead');
+    }*/ 
+    
+    //replacement for takeDamage() method utilizing entity class's takeDamage() method instead
+    die(){
+        this.setVelocity(0,0)
+        this.body.enable = false; 
         this.once('animationcomplete-dead', () => {
             this.scene.time.delayedCall(2000, () => this.destroy()); // 2 seconds
         });
@@ -114,13 +127,19 @@ class Enemy extends Entity { // NEW
                 repeat: 0
             });
         }
+
+        for (const key of ['idle', 'run', 'attack', 'jump', 'dead']) {  
+            const anim = anims.get(key);
+            console.log(key,
+                'exists:', !!anim,
+                'frames:', anim?frames.length:0
+            )
+        }
     }
 
     setAnim(key) {
         if (this.anims.currentAnim?.key !== key) this.play(key);
     }
-
-
 
     canJump(dir) {
         if (!this.body.blocked.down && !this.body.touching.down) return false;
@@ -188,6 +207,14 @@ class Enemy extends Entity { // NEW
                 // this.x -= 1 * sign
                 if (inReach) { // NEW: stop and attack
                     this.setVelocityX(0)
+                    const now = this.scene.time.now;
+                    if (now -this.lastAttack > this.attackCooldown){
+                        this.lastAttack = now;
+                        DamageSystem.dealDamage(this,player,{
+                            damage: 10,
+                            knockback: {x: 40, y: 20}
+                        })
+                    }
                 } else {
                     if (this.canJump(-sign)) {
                         // this.setVelocityY(this.stats.jumpTiles * this.scene.tileH); // just enough for about 2 tiles
@@ -200,7 +227,13 @@ class Enemy extends Entity { // NEW
 
         // NEW: one place decides the animation
         if (!onGround) this.setAnim('jump')
-        else if (this.attackActive && inReach) this.setAnim('attack')
+        else if (this.attackActive && inReach) {
+            this.setAnim('attack');
+            /*DamageSystem.dealDamage(this, player, {
+                damage: 10,
+                knockback: { x: 40, y: 20 }
+            });*/
+        }
         else if (this.attackActive) this.setAnim('run')
         else this.setAnim('idle')
     }

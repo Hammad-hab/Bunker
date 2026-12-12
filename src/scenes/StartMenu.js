@@ -37,7 +37,6 @@ export class StartMenu extends Phaser.Scene {
     }
 
     create(){
-        
         const viewW = this.scale.width;
         const viewH = this.scale.height;
 
@@ -54,7 +53,7 @@ export class StartMenu extends Phaser.Scene {
         //     .setScrollFactor(0)
         //     .setDepth(-999);
 
-         this.layers = BG_KEYS.map((key, i) => {
+        this.layers = BG_KEYS.map((key, i) => {
             //     const sourceH = this.textures.get(key).getSourceImage().height;
             const src = this.textures.get(key).getSourceImage();
             //     layer.setTileScale(viewH / sourceH);
@@ -70,7 +69,6 @@ export class StartMenu extends Phaser.Scene {
                     .setOrigin(0, 1).setScale(scale).setDepth(-1000 + i));
             return { images, width, x: 0 };
         });
-
         
         //opacity layer
         this.add.rectangle(viewW/2,viewH/2,viewW,viewH, 0x000000,0.2); //adjust last param for opactiy
