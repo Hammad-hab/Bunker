@@ -89,9 +89,12 @@ export class Hud {
     }
 
     update() {
-        const { player, enemies, waves, kills, cameras } = this.scene;
+        const { player, enemies, waves, kills, cameras, slowMs } = this.scene;
         const alive = enemies.getChildren().filter((e) => !e.isDead);
         const g = this.bars.clear();
+        if (slowMs > 0 && alive.length) { // everything looks a bit blue in slow motion
+            g.fillStyle(0x5a8cff, 0.12).fillRect(this.left, this.top, this.right - this.left, this.bottom - this.top);
+        }
         const x = this.left + 6;
         const y = this.top + 6;
 
@@ -111,11 +114,13 @@ export class Hud {
 
         const dmg = Math.round((player.damageMult - 1) * 100);
         const spd = Math.round((player.moveSpeed / this.baseSpeed - 1) * 100);
+        const def = Math.round(player.defense * 100);
         const badge = PERKS[getBadge().perk];
-        this.buffs.setText([badge && `Badge ${badge.label}`, player.gunName === "pistol" && "Pistol", dmg && `Damage +${dmg}%`, spd && `Speed +${spd}%`].filter(Boolean).join("\n"));
+        this.buffs.setText([badge && `Badge ${badge.label}`, player.gunName === "pistol" && "Pistol", dmg && `Damage +${dmg}%`, spd && `Speed +${spd}%`, def && `Defense ${def}%`].filter(Boolean).join("\n"));
 
         const left = waves.toSpawn + alive.length;
-        this.remaining.setText(left ? `${left} left${waves.cursed ? " - cursed" : ""}` : "");
+        const slow = slowMs > 0 && `slow ${Math.ceil(slowMs / 1000)}s`;
+        this.remaining.setText(left ? [`${left} left`, waves.cursed && "cursed", slow].filter(Boolean).join(" - ") : "");
         this.recolor(this.remaining, waves.cursed ? COLORS.purple : COLORS.dim);
         this.kills.setText(`Kills ${kills}`);
 

@@ -43,7 +43,7 @@ export const GUNS = {
     pistol: { damage: 75, range: 240, mag: 10, frame: 1, reloadFrame: 1, prefix: "pistol-" }, // Ruletka prize, more than twice as fast
 };
 // What the player keeps when going through a door
-const CARRIED = ["gunName", "ammo", "reserve", "damageMult", "baseHealth", "health", "moveSpeed"];
+const CARRIED = ["gunName", "ammo", "reserve", "damageMult", "defense", "baseHealth", "health", "moveSpeed"];
 
 const MELEE = { damage: 50, range: 30, frame: 2 };
 
@@ -100,6 +100,7 @@ export class Player extends Entity {
         this.ammo = this.gun.mag;
         this.reserve = START_RESERVE + this.perk.ammo;
         this.damageMult = 1;
+        this.defense = 0; // part of the damage that is blocked
         this.baseHealth = MAX_HEALTH;
         this.health = this.maxHealth;
         this.isDead = false;
@@ -196,7 +197,7 @@ export class Player extends Entity {
         if (this.isDead || now - this.hurtAt < INVULNERABLE_MS) return;
 
         this.hurtAt = now;
-        this.health = Math.max(0, this.health - amount);
+        this.health = Math.max(0, this.health - Math.max(1, Math.round(amount * (1 - this.defense))));
 
         // this.health -= amount;
         // could go below zero

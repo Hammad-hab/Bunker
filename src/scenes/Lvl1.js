@@ -34,8 +34,11 @@ const newRun = () => ({
     bosses: 0, // beaten so far
     kills: 0,
     curseNext: false,
+    slowMs: 0, // slow motion left
     player: {}, // see Player.save()
 });
+
+const SLOW_PACE = 0.5; // of the enemies, in slow motion
 
 // The city, and the base of the boss arena (see Arena.js)
 export class Level1 extends BaseLevel {
@@ -64,6 +67,9 @@ export class Level1 extends BaseLevel {
             VIT: "maxhp.png",
             EXPLOSIVE: "explosive.png",
             PISTOL: "pistol.png",
+            DEF: "defense.png",
+            SLOW: "slowmo.png",
+            SKULL: "badluck.png",
         
             // ARMOR: "armor.png",
             // CRIT: "crit.png",
@@ -155,6 +161,7 @@ export class Level1 extends BaseLevel {
         this.door = null;
         this.leaving = false;
         this.kills = this.run.kills;
+        this.slowMs = this.run.slowMs ?? 0;
         this.waves = this.createWaves(zoom);
         this.vignette = new Vignette(this, zoom);
         this.sfx = new Sfx(this);
@@ -207,6 +214,7 @@ export class Level1 extends BaseLevel {
 
         if (!this.player.isDead && !this.slots.isOpen) {
             this.waves.update(delta);
+            if (this.enemies.getChildren().some((e) => !e.isDead)) this.slowMs = Math.max(0, this.slowMs - delta);
             this.sfx.update(delta, this.enemies.getChildren(), this.player);
         }
 
@@ -237,6 +245,10 @@ export class Level1 extends BaseLevel {
         };
         this.enemies.getChildren().filter((e) => !e.isDead).forEach((e) => hurt(e, zombies));
         hurt(this.player, player);
+    }
+
+    get enemyPace() {
+        return this.slowMs > 0 ? SLOW_PACE : 1;
     }
 
     onEnemyKilled(enemy) {
@@ -273,6 +285,7 @@ export class Level1 extends BaseLevel {
             wave: this.waves.wave,
             kills: this.kills,
             curseNext: this.waves.curseNext,
+            slowMs: this.slowMs,
             player: this.player.save(),
         });
     }

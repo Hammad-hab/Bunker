@@ -58,6 +58,11 @@ class Enemy extends Entity {
         this.once("destroy", () => scene.slopeBodies.delete(this));
     }
 
+    // Slow motion from Ruletka also slows the animations, and with them the attacks
+    preUpdate(time, delta) {
+        super.preUpdate(time, delta * this.scene.enemyPace);
+    }
+
     setAnim(name) {
         this.anims.play(`${this.type}-${name}`, true);
         // this.anims.play(name, true);
@@ -230,7 +235,7 @@ class Enemy extends Entity {
             return;
         }
 
-        this.setVelocityX(this.stats.walkSpeed * dir);
+        this.setVelocityX(this.stats.walkSpeed * this.scene.enemyPace * dir);
         this.setAnim(dir === 0 ? "idle" : "walk");
 
         // this.setVelocityX(this.stats.walkSpeed);

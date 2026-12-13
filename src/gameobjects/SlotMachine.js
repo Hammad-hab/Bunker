@@ -24,6 +24,11 @@ const PRIZES = {
         apply: (p, n) => (p.moveSpeed *= 1 + n / 100) },
     VIT: { amount: 10, label: (n) => `+${n} max HP`,
         apply: (p, n) => { p.baseHealth += n; p.health += n; } },
+    DEF: { amount: 5, label: (n) => `${n}% less damage taken`,
+        // each one works on what the others let through, so it never reaches 100%
+        apply: (p, n) => (p.defense = 1 - (1 - p.defense) * (1 - n / 100)) },
+    SLOW: { amount: 10, label: (n) => `${n}s slow motion`,
+        apply: (p, n) => (p.scene.slowMs += n * 1000) },
 
     // Only on the reels when `when` says so. weight: how many times it's on each reel.
     EXPLOSIVE: { amount: 3, label: (n) => `${n} explosives`, weight: 2,
@@ -33,7 +38,10 @@ const PRIZES = {
     PISTOL: { amount: 1, label: () => "You got the pistol", single: true,
         when: (scene, bet) => bet.curse && scene.run.bosses > 0 && scene.player.gunName !== "pistol",
         apply: (p) => p.equip("pistol") },
+    // Bad luck, see settle(). Playing it safe never rolls it.
+    SKULL: { weight: 2, when: (scene, bet) => bet.mult > 1 },
 };
+const NEVER_FORCED = ["PISTOL", "SKULL"];
 const PISTOL_CHANCE = 0.08; // forced triples, on top of the very rare natural ones
 
 const NAMES = Object.keys(PRIZES).filter((name) => !PRIZES[name].when); // always on the reels
@@ -42,6 +50,9 @@ const NO_MATCH_AMMO = 12;
 // Three fair reels only match 1 time in 25, so some rolls are forced to be a triple.
 // With the natural ones on top, about 18% of rolls are jackpots.
 const JACKPOT_CHANCE = 0.15;
+// The more symbols there are, the fewer pairs come up, so some are forced too.
+// Keeps the chance to win something at a bit over half.
+const PAIR_CHANCE = 0.25;
 
 // What can come up with this bet
 const reelNames = (scene, bet) =>
@@ -52,9 +63,14 @@ const reelNames = (scene, bet) =>
 const rollReels = (names, forceJackpot) => {
     const { GetRandom } = Phaser.Utils.Array;
     const triple = (name) => REEL_X.map(() => name);
+    const prizes = names.filter((n) => !NEVER_FORCED.includes(n));
 
     if (names.includes("PISTOL") && !forceJackpot && Math.random() < PISTOL_CHANCE) return triple("PISTOL");
-    if (forceJackpot || Math.random() < JACKPOT_CHANCE) return triple(GetRandom(names.filter((n) => n !== "PISTOL")));
+    if (forceJackpot || Math.random() < JACKPOT_CHANCE) return triple(GetRandom(prizes));
+    if (Math.random() < PAIR_CHANCE) {
+        const name = GetRandom(prizes);
+        return Phaser.Utils.Array.Shuffle([name, name, GetRandom(names)]);
+    }
     return REEL_X.map(() => GetRandom(names));
 };
 
@@ -64,7 +80,7 @@ const BLOOD = 25;
 const BETS = [
     { label: "Play it safe", info: "Free, normal prize", mult: 1,
         can: () => true, pay: () => {} },
-    { label: `Bet ${SHELLS} ammo`, info: "Prize x1.5, no match = nothing", mult: 1.5,
+    { label: `Bet ${SHELLS} ammo`, info: "Prize x1.5 or nothing, skulls = curse", mult: 1.5,
         can: (p) => p.reserve >= SHELLS, pay: (p) => (p.reserve -= SHELLS) },
     { label: `Bet ${BLOOD} HP`, info: "Prize x2, no match = cursed wave", mult: 2, curse: true,
         can: (p) => p.health > BLOOD, pay: (p) => (p.health -= BLOOD) },
@@ -233,7 +249,12 @@ export class SlotMachine {
         const count = (name) => this.reelNames.filter((r) => r === name).length;
         const name = this.reelNames.find((r) => count(r) >= 2);
 
-        if (name && PRIZES[name].single) {
+        if (name === "SKULL") {
+            waves.curseNext = true;
+            if (count(name) < 3) return this.finish("Bad luck!", "Next wave is faster and hits harder", COLORS.purple);
+            player.reserve = Math.floor(player.reserve / 2);
+            this.finish("Terrible luck!", "Cursed, and half your ammo is gone", COLORS.red);
+        } else if (name && PRIZES[name].single) {
             if (count(name) < 3) return this.finish("So close!", "The pistol needs all three", COLORS.gold);
             this.prize = PRIZES[name];
             this.amount = this.prize.amount;

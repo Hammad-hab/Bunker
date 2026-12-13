@@ -191,7 +191,7 @@ export class Boss extends Enemy {
     }
 
     approach(player, dx) {
-        const speed = this.stats.walkSpeed * (this.enraged ? 1.3 : 1);
+        const speed = this.stats.walkSpeed * this.scene.enemyPace * (this.enraged ? 1.3 : 1);
 
         if (this.def.floats) {
             const x = dx - Math.sign(dx) * 30;
@@ -225,7 +225,7 @@ export class Boss extends Enemy {
         this.onFrame = null;
         this.busy = false;
         this.anims.timeScale = 1;
-        this.restUntil = this.scene.time.now + this.def.rest * (this.enraged ? 0.65 : 1);
+        this.restUntil = this.scene.time.now + (this.def.rest * (this.enraged ? 0.65 : 1)) / this.scene.enemyPace;
         this.stand();
     }
 
@@ -329,7 +329,7 @@ export class Boss extends Enemy {
             from: 0,
             to: 1,
             delay: 350,
-            duration: Phaser.Math.Clamp(far * 2.2, 500, 950),
+            duration: Phaser.Math.Clamp(far * 2.2, 500, 950) / scene.enemyPace,
             onUpdate: (tween) => {
                 if (!this.active) return;
                 const t = tween.getValue();
