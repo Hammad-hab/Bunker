@@ -70,6 +70,5 @@ export class Parallax extends Phaser.GameObjects.Container {
                 img.y = worldY + layer.y 
             })
         })
-        console.log(climbed, cam.worldView.y, cam.getBounds().bottom, cam.worldView.height)
     }
 }

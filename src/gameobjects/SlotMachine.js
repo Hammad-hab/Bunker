@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { FONT, COLORS } from "./ui";
 
 // // const PRIZES = {
 //     BULLETS: { amount: 20, label: (n) => `+${n} bullets`,
@@ -32,239 +33,261 @@ const NO_MATCH_AMMO = 12;
 // With the natural ones on top, about 18% of rolls are jackpots.
 const JACKPOT_CHANCE = 0.15;
 
-const rollReels = () => {
-    if (Math.random() < JACKPOT_CHANCE) {
+const rollReels = (forceJackpot) => {
+    if (forceJackpot || Math.random() < JACKPOT_CHANCE) {
         const name = Phaser.Utils.Array.GetRandom(NAMES);
         return REEL_X.map(() => name);
     }
     return REEL_X.map(() => Phaser.Utils.Array.GetRandom(NAMES));
 };
 
+// What the player can put on the table. The safe roll never costs anything.
+const SHELLS = 10;
+const BLOOD = 25;
+const BETS = [
+    { label: "Play it safe", info: "Free, normal prize", mult: 1,
+        can: () => true, pay: () => {} },
+    { label: `Bet ${SHELLS} ammo`, info: "Prize x1.5, no match = nothing", mult: 1.5,
+        can: (p) => p.reserve >= SHELLS, pay: (p) => (p.reserve -= SHELLS) },
+    { label: `Bet ${BLOOD} HP`, info: "Prize x2, no match = cursed wave", mult: 2, curse: true,
+        can: (p) => p.health > BLOOD, pay: (p) => (p.health -= BLOOD) },
+];
+
 const REEL_X = [-21, 0.5, 21.5];
 const REEL_Y = 10;
 const ICON_SIZE = 16;
 const STOP_AT = [900, 1400, 1900];
+const FLIP_MS = 1200;
 const SHOW_RESULT_MS = 2200;
 
+// closed -> ready (pick a bet) -> spinning -> offer (take it or double) -> flipping -> result
+// Each state except "closed" has a method of the same name that runs every frame.
 export class SlotMachine {
     constructor(scene, zoom) {
         this.scene = scene;
         this.state = "closed";
+        this.bet = 0;
+        this.bounty = false; // set when a boss dies: next roll is a free jackpot
 
         const { width, height } = scene.scale;
 
-        const text = (x, y, size, color) =>
+        const text = (y, size, color) =>
             scene.add
-                .text(x, y, "", {
-                    fontFamily: "monospace",
+                .text(0, y, "", {
+                    fontFamily: FONT,
                     fontSize: `${size}px`,
-                    fontStyle: "bold",
                     color,
+                    align: "center",
+                    stroke: "#000000",
+                    strokeThickness: 3,
                     resolution: zoom * 2,
                 })
-                .setOrigin(0.5);
+                .setOrigin(0.5, 0);
 
+        const shade = scene.add.rectangle(0, 0, width, height, 0x0b0710, 0.6);
         const image = scene.add.image(0, 0, "slot-machine");
-
-        // const image = scene.add.sprite(0, 0, "slot-machine");
-        // tried making it a sprite for animation, didn't need it
 
         this.reels = REEL_X.map((x) =>
             scene.add.image(x, REEL_Y, `slot-${NAMES[0]}`)
                 .setDisplaySize(ICON_SIZE, ICON_SIZE)
         );
 
-        this.message = text(0, 56, 9, "#ffffff").setStroke("#000000", 3);
+        this.message = text(48, 10, COLORS.text);
+        this.hint = text(61, 7, COLORS.text);
 
-        // this.fit = Math.min(width, height) / 150;
-
-        this.fit = Math.min(width / zoom / 180, height / zoom / 130);
+        this.fit = Math.min(width / zoom / 180, height / zoom / 140);
 
         this.box = scene.add
-            .container(width / 2, height / 2, [image, ...this.reels, this.message])
+            .container(width / 2, height / 2 - 16 * this.fit, [shade, image, ...this.reels, this.message, this.hint])
             .setScrollFactor(0)
             .setDepth(1001)
             .setVisible(false);
-
-        // this.box.setAlpha(0);
     }
 
     get isOpen() {
         return this.state !== "closed";
+    }
 
-        // return this.state === "ready";
+    pressed(...names) {
+        const { keys, cursors } = this.scene;
+        const all = { ...keys, LEFT: cursors.left, RIGHT: cursors.right };
+        // map first, so every key is consumed
+        return names.map((n) => Phaser.Input.Keyboard.JustDown(all[n])).some(Boolean);
+    }
+
+    say(message, hint = "", color = COLORS.text) {
+        this.message.setText(message).setColor(color);
+        this.hint.setText(hint);
     }
 
     open(onClose) {
         this.onClose = onClose;
         this.state = "ready";
+        this.bet = 0;
+
+        // keys pressed during the fight shouldn't count here
+        this.pressed("A", "D", "LEFT", "RIGHT", "E", "Q");
 
         this.reels.forEach((reel) =>
             this.setReel(reel, Phaser.Utils.Array.GetRandom(NAMES))
         );
-
-        this.message.setText("Press E to roll");
+        this.showBet();
 
         this.box.setVisible(true).setScale(0);
-
         this.scene.tweens.add({
             targets: this.box,
             scale: this.fit,
             duration: 400,
             ease: "Back.easeOut",
         });
-
-        // this.scene.tweens.add({
-        //     targets: this.box,
-        //     alpha: 1,
-        //     duration: 400
-        // });
-
-        // this.box.setScale(1);
     }
 
     setReel(reel, name) {
         reel.setTexture(`slot-${name}`).setDisplaySize(ICON_SIZE, ICON_SIZE);
+    }
 
-        // reel.setTexture(name);
+    showBet() {
+        if (this.bounty) {
+            this.say("Boss bounty: free jackpot!", "E: roll", COLORS.gold);
+            return;
+        }
+        const bet = BETS[this.bet];
+        const ok = bet.can(this.scene.player);
+        this.say(
+            `< ${bet.label} >`,
+            ok ? `${bet.info}\nA/D: change bet   E: roll` : "You can't afford this\nA/D: change bet",
+            ok ? COLORS.gold : COLORS.red,
+        );
     }
 
     update(delta) {
-        const pulled = Phaser.Input.Keyboard.JustDown(this.scene.keys.E);
+        this.time += delta;
+        this[this.state]();
+    }
 
-        if (this.state === "ready" && pulled) {
-            this.state = "spinning";
+    ready() {
+        const step = (this.pressed("D", "RIGHT") ? 1 : 0) - (this.pressed("A", "LEFT") ? 1 : 0);
+        if (step && !this.bounty) {
+            this.bet = Phaser.Math.Wrap(this.bet + step, 0, BETS.length);
             this.scene.sfx.click();
+            this.showBet();
+        }
 
-            this.nextChange = 0;
-            this.stopped = 0;
-            this.time = 0;
-            this.flicker = 0;
+        const bet = BETS[this.bet];
+        if (!this.pressed("E") || !bet.can(this.scene.player)) return;
 
-            this.result = rollReels();
-            this.message.setText("");
+        bet.pay(this.scene.player);
+        this.reelNames = rollReels(this.bounty);
+        this.bounty = false;
+        this.state = "spinning";
+        this.time = 0;
+        this.nextTick = 0;
+        this.stopped = 0;
+        this.scene.sfx.click();
+        this.say("");
+    }
 
-            // this.result = NAMES.sort(() => Math.random() - 0.5);
+    // True every 60-120ms, with a tick sound
+    ticked() {
+        if (this.time < this.nextTick) return false;
+        this.nextTick = this.time + Phaser.Math.Between(60, 120);
+        this.scene.sfx.tick();
+        return true;
+    }
 
-            // this.result = [
-            //     NAMES[Math.floor(Math.random() * 5)],
-            //     NAMES[Math.floor(Math.random() * 5)],
-            //     NAMES[Math.floor(Math.random() * 5)]
-            // ];
+    spinning() {
+        const change = this.ticked();
 
-        } else if (this.state === "spinning") {
+        this.reels.forEach((reel, i) => {
+            if (this.time >= STOP_AT[i]) this.setReel(reel, this.reelNames[i]);
+            else if (change) this.setReel(reel, Phaser.Utils.Array.GetRandom(NAMES));
+        });
 
-            this.time += delta;
-            this.flicker += delta;
+        const stopped = STOP_AT.filter((t) => this.time >= t).length;
+        if (stopped > this.stopped) {
+            this.stopped = stopped;
+            this.scene.sfx.click();
+        }
 
-            const change = this.flicker >= this.nextChange;
+        if (stopped === STOP_AT.length) this.settle();
+    }
 
-            if (change) {
-                this.flicker = 0;
-                this.nextChange = Phaser.Math.Between(60, 120);
-                this.scene.sfx.tick();
-            }
+    settle() {
+        const { player, waves, sfx } = this.scene;
+        const bet = BETS[this.bet];
+        const count = (name) => this.reelNames.filter((r) => r === name).length;
+        const name = this.reelNames.find((r) => count(r) >= 2);
 
-            this.reels.forEach((reel, i) => {
-                if (this.time >= STOP_AT[i]) {
-                    this.setReel(reel, this.result[i]);
-                }
-                else if (change) {
-                    this.setReel(reel, Phaser.Utils.Array.GetRandom(NAMES));
-                }
-            });
-
-            // this.reels.forEach((reel) => {
-            //     this.setReel(reel, Phaser.Utils.Array.GetRandom(NAMES));
-            // });
-
-            // if (this.time > STOP_AT[0]) this.reels[0].visible = false;
-            // this was not what I meant by stopping the reel
-
-            const stopped = STOP_AT.filter((t) => this.time >= t).length;
-
-            if (stopped > this.stopped) {
-                this.stopped = stopped;
-                this.scene.sfx.click();
-            }
-
-            // if (this.stopped === 3) {
-            //     this.payOut();
-            //     this.payOut();
-            // }
-
-            if (this.time >= STOP_AT[2]) this.payOut();
-
-        } else if (this.state === "result") {
-
-            this.time += delta;
-
-            if (this.time >= SHOW_RESULT_MS) this.close();
-
-            // if (this.time === SHOW_RESULT_MS) this.close();
+        if (name) {
+            const jackpot = count(name) === 3;
+            this.prize = PRIZES[name];
+            this.amount = Math.round(this.prize.amount * bet.mult * (jackpot ? 3 : 1));
+            this.state = "offer";
+            this.pressed("E", "Q"); // ignore presses made while the reels were spinning
+            sfx.prize();
+            this.say(
+                (jackpot ? "JACKPOT! " : "") + this.prize.label(this.amount),
+                "E: take it\nQ: double or nothing",
+                jackpot ? COLORS.gold : COLORS.green,
+            );
+        } else if (bet.curse) {
+            waves.curseNext = true;
+            this.finish("Cursed!", "Next wave is faster and hits harder", COLORS.purple);
+        } else if (this.bet > 0) {
+            this.finish("No match", "The house keeps your ammo", COLORS.red);
+        } else {
+            player.reserve += NO_MATCH_AMMO;
+            this.finish(`No match: +${NO_MATCH_AMMO} ammo`);
         }
     }
 
-    payOut() {
-        const { player } = this.scene;
-
-        const count = (name) => this.result.filter((r) => r === name).length;
-
-        const name = this.result.find((r) => count(r) >= 2);
-
-        // let name = this.result[0];
-        // accidentally only checking the first reel
-
-        // let count = this.result.length;
-
-        if (name) {
-            const prize = PRIZES[name];
-
-            const jackpot = count(name) === 3;
-            const amount = prize.amount * (jackpot ? 3 : 1);
-
-            prize.apply(player, amount);
-
-            this.message.setText((jackpot ? "JACKPOT! " : "") + prize.label(amount));
-
-            // if (jackpot) {
-            //     player.reserve += 100;
-            // } else {
-            //     player.reserve += 10;
-            // }
-
-            // const amount = prize.amount * count(name);
-
-            // player.health = Math.min(player.maxHealth, player.health + amount);
-        } else {
-            player.reserve += NO_MATCH_AMMO;
-            this.message.setText(`No match: +${NO_MATCH_AMMO} ammo`);
-
-            // player.reserve = NO_MATCH_AMMO;
-
-            // this.message.setText("YOU LOSE");
+    offer() {
+        if (this.pressed("E")) {
+            this.payOut();
+        } else if (this.pressed("Q")) {
+            this.state = "flipping";
+            this.time = 0;
+            this.nextTick = 0;
+            this.flip = false;
         }
+    }
 
-        this.scene.sfx.prize();
+    flipping() {
+        if (this.ticked()) {
+            this.flip = !this.flip;
+            this.say(this.flip ? "Double..." : "Nothing...", "", this.flip ? COLORS.gold : COLORS.red);
+        }
+        if (this.time < FLIP_MS) return;
 
+        if (Math.random() < 0.5) {
+            this.amount *= 2;
+            this.scene.sfx.prize();
+            this.payOut("DOUBLED! ");
+        } else {
+            this.finish("Nothing!", "Should have walked away", COLORS.red);
+        }
+    }
+
+    payOut(prefix = "") {
+        this.prize.apply(this.scene.player, this.amount);
+        this.finish(prefix + this.prize.label(this.amount), "", COLORS.gold);
+    }
+
+    finish(message, hint, color) {
+        this.say(message, hint, color);
+        this.scene.sfx.click();
         this.state = "result";
         this.time = 0;
+    }
 
-        // this.state = "ready";
+    result() {
+        if (this.time >= SHOW_RESULT_MS) this.close();
     }
 
     close() {
         this.state = "closed";
         this.box.setVisible(false);
-
         this.scene.input.keyboard.resetKeys();
-
         this.onClose();
-
-        // this.scene.input.keyboard.removeAllKeys();
-
-        // this.box.destroy();
-
-        // this.onClose?.();
     }
 }

@@ -23,7 +23,7 @@ const ANIMS = {
 
 const MAX_HEALTH = 100;
 const INVULNERABLE_MS = 1000;
-const MAG_SIZE = 6;
+export const MAG_SIZE = 6;
 const START_RESERVE = 36;
 
 const SHOT = { damage: 60, range: 200, frame: 3 };
@@ -180,6 +180,10 @@ export class Player extends Entity {
         // this.setOrigin(0.5, 0.5);
     }
 
+    get isReloading() {
+        return this.busy && this.anims.currentAnim?.key === 'raider-reload';
+    }
+
     get grounded() {
         return this.body.blocked.down || this.body.touching.down;
 
@@ -257,6 +261,7 @@ export class Player extends Entity {
         // );
 
         this.scene.sfx.shot();
+        this.scene.cameras.main.shake(90, 0.002);
         const target = this.targets(SHOT.range)[0];
         if (!target) return;
 
@@ -268,13 +273,14 @@ export class Player extends Entity {
             if (this.scene.isSolidAt(x, gunY)) return;
         }
 
-        target.takeDamage(SHOT.damage * this.damageMult);
+        target.takeDamage(SHOT.damage * this.damageMult, dir);
 
         // target.health -= SHOT.damage;
     }
 
     melee() {
-        this.targets(MELEE.range).forEach((e) => e.takeDamage(MELEE.damage * this.damageMult));
+        const dir = this.flipX ? -1 : 1;
+        this.targets(MELEE.range).forEach((e) => e.takeDamage(MELEE.damage * this.damageMult, dir));
 
         // this.targets(100).forEach(e => e.takeDamage(100));
     }

@@ -4,6 +4,8 @@ import { StartMenu } from "./scenes/StartMenu";
 import { SplashScene } from "./scenes/SplashScene";
 import { Player } from "./objects/Player";
 import { Level1 } from "./scenes/Lvl1";
+import { PauseScene } from "./scenes/PauseScene";
+import { GameOverScene } from "./scenes/GameOverScene";
 
 // More information about config: https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
 const config = {
@@ -33,6 +35,8 @@ const config = {
         Preloader,
         StartMenu,
         Level1,
+        PauseScene,
+        GameOverScene,
         // SplashScene,
     ]
 };

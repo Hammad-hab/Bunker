@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FONT, COLORS, addButton, getBest } from '../gameobjects/ui';
 
 // this is cleaner
 const BG_KEYS = ['bg-00', 'bg-11', 'bg-22', 'bg-33', 'bg-44'];
@@ -73,35 +74,42 @@ export class StartMenu extends Phaser.Scene {
 
         
         //opacity layer
-        this.add.rectangle(viewW/2,viewH/2,viewW,viewH, 0x000000,0.2); //adjust last param for opactiy
+        this.add.rectangle(viewW/2,viewH/2,viewW,viewH, 0x0b0710,0.45); //adjust last param for opactiy
 
+        const x = viewW / 2;
+        const y = viewH / 2;
+        const text = (dy, message, size, color = COLORS.text) =>
+            this.add.text(x, y + dy, message, { fontFamily: FONT, fontSize: `${size}px`, color })
+                .setOrigin(.5)
+                .setShadow(0, 4, '#000000', 0, true, true);
 
         //title
-        this.add.text(viewW/2,viewH/2 - 50,'Bunker',{fontSize:'86px',fill:'#ffffff', fontFamily: "russianfaded"})
-            .setOrigin(.5,.5)
-            .setDepth(1);
-        
+        text(-190, 'Bunker', 96);
+        text(-115, 'Survive. Gamble. Repeat.', 22, COLORS.red);
+
         //start button
-        const startButton = this.add.text(viewW/2, viewH/2 + 50, 'Start Game',
-            {
-                fontSize: '32px', fontStyle: 'bold', color:'#ffffff', backgroundColor:'#333333', fontFamily: "russianfaded"
-            })
-            .setOrigin(.5,.5)
-            .setDepth(1)
-            .setInteractive({useHandCursor:true})
+        const start = () => this.scene.start('Level1');//replace with levelname variable or something if we're doing levels
+        addButton(this, x, y - 45, 'Start Game (Enter)', start);
+        this.input.keyboard.once('keydown-ENTER', start);
 
-        //effect on hover
-        startButton.on('pointerover',()=>{
-            startButton.setStyle({color:'#555555'});
-        });
+        const best = getBest();
+        if (best.wave) text(10, `Best: wave ${best.wave}, ${best.kills} kills`, 18, COLORS.gold);
 
-        startButton.on('pointerout',()=>{
-            startButton.setStyle({color:'#ffffff'});
-        });
-
-        //logic
-        startButton.on('pointerdown',()=>{
-            this.scene.start('Level1');//replace with levelname variable or something if we're doing levels
+        //controls
+        const controls = [
+            ['A / D', 'Move'],
+            ['W / Space', 'Jump'],
+            ['Right click / E', 'Shoot'],
+            ['Left click / Q', 'Melee'],
+            ['R', 'Reload'],
+            ['Esc / P', 'Pause'],
+        ];
+        this.add.rectangle(x, y + 135, 420, 190, 0x000000, 0.55).setStrokeStyle(2, 0x5a1714);
+        controls.forEach(([key, action], i) => {
+            const rowY = y + 65 + i * 28;
+            const style = { fontFamily: FONT, fontSize: '18px' };
+            this.add.text(x - 190, rowY, key, { ...style, color: COLORS.gold }).setOrigin(0, .5);
+            this.add.text(x + 190, rowY, action, { ...style, color: COLORS.text }).setOrigin(1, .5);
         });
     }
 

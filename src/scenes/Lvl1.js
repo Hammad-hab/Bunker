@@ -6,6 +6,8 @@ import { preloadZombies, createZombieAnims } from "../objects/Zombies";
 import { WaveSpawner } from "../objects/WaveSpawner";
 import { SlotMachine } from "../gameobjects/SlotMachine";
 import { Vignette } from "../gameobjects/Vignette";
+import { Hud } from "../gameobjects/Hud";
+import { saveBest } from "../gameobjects/ui";
 import { Sfx, preloadSfx } from "../gameobjects/Sfx";
 
 // null = scale the camera so the level's height fills the screen.
@@ -124,21 +126,8 @@ export class Level1 extends BaseLevel {
         this.sfx = new Sfx(this);
         this.slots = new SlotMachine(this, zoom);
 
-        const { width, height } = this.scale;
-        this.hud = this.add
-            .text(width / 2 - width / (2 * zoom) + 6, height / 2 - height / (2 * zoom) + 6, "", {
-                fontSize: "10px",
-                color: "#ffffff",
-                stroke: "#000000",
-                strokeThickness: 2,
-                resolution: zoom,
-            })
-            .setScrollFactor(0)
-            .setDepth(1000);
-
-        // this.hud = this.add.text(10, 10, "HP: 100", {});
-        // this.hud.setFixedSize(width, height);
-        // this.hud.setOrigin(0.5);
+        this.kills = 0;
+        this.hud = new Hud(this, zoom);
 
         this.cursors = this.input.keyboard.createCursorKeys();
         this.keys = this.input.keyboard.addKeys("A,D,W,SPACE,E,Q,R");
@@ -147,6 +136,15 @@ export class Level1 extends BaseLevel {
         this.input.on("pointerdown", (pointer) => {
             if (!this.slots.isOpen) this.player.onClick(pointer);
         });
+
+        const pause = (event) => {
+            if (event.repeat || this.player.isDead) return;
+            this.sound.pauseAll();
+            this.scene.launch("PauseScene");
+            this.scene.pause();
+        };
+        this.input.keyboard.on("keydown-ESC", pause);
+        this.input.keyboard.on("keydown-P", pause);
 
         // this.input.keyboard.on("keydown-SPACE", () => this.player.jump());
         // this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,UP");
@@ -170,12 +168,11 @@ export class Level1 extends BaseLevel {
             this.sfx.update(delta, this.enemies.getChildren(), this.player);
         }
 
-        this.hud.setText(`HP ${this.player.health}/${this.player.maxHealth}\nAmmo ${this.player.ammo}/${this.player.reserve}`);
-
         for (const enemy of this.enemies.getChildren()) {
             enemy.update(this.player);
         }
 
+        this.hud.update();
         this.parallax.update();
 
         // this.player.update(this.keys, delta);
@@ -184,6 +181,11 @@ export class Level1 extends BaseLevel {
         // this.sfx.update(delta, this.enemies.children.entries, this.player);
         // this.hud.setText(this.player.getStats());
         // this.parallax.update(delta);
+    }
+
+    onEnemyKilled(enemy) {
+        this.kills++;
+        if (enemy.isBoss) this.slots.bounty = true;
     }
 
     onPlayerDeath() {
@@ -202,8 +204,9 @@ export class Level1 extends BaseLevel {
         // this.player.destroy();
         // this.scene.gameOver = true;
 
-        this.waves.label.setText(`You died on wave ${this.waves.wave}`);
-        this.time.delayedCall(2500, () => this.scene.restart());
+        const run = { wave: this.waves.wave, kills: this.kills };
+        const record = saveBest(run);
+        this.time.delayedCall(1500, () => this.scene.launch("GameOverScene", { ...run, record }));
     }
 
     respawn() {
