@@ -8,7 +8,7 @@ Made by team **Freefall-studios**:
 
 - Ghulam Hussain Khan
 - Hammad Ali Butt
-- Bryan
+- Bryan Wu
 
 ## Art
 
