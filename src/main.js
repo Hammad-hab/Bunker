@@ -8,6 +8,8 @@ import { Arena } from "./scenes/Arena";
 import { PauseScene } from "./scenes/PauseScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 import { BadgeScene } from "./scenes/BadgeScene";
+import { SettingsScene } from "./scenes/SettingsScene";
+import { CreditsScene } from "./scenes/CreditsScene";
 
 // More information about config: https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
 const config = {
@@ -41,6 +43,8 @@ const config = {
         PauseScene,
         GameOverScene,
         BadgeScene,
+        SettingsScene,
+        CreditsScene,
         // SplashScene,
     ]
 };

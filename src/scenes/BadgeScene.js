@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { COLORS, addMenu } from "../gameobjects/ui";
+import { playSound } from "../gameobjects/Sfx";
 import { PERKS, getBadge, getPerk, pickPerk } from "../objects/Badge";
 
 // Picks the perk of a badge that was just won. Opened by GameOverScene, or by StartMenu
@@ -24,16 +25,16 @@ export class BadgeScene extends Phaser.Scene {
         this.tweens.add({ targets: badge, scale: { from: 0, to: badge.scale }, duration: 500, ease: "Back.easeOut" });
         menu.addText(0, -25, "Pick one perk. You keep it in every game.", 20);
 
+        const look = { fontSize: "19px", fixedWidth: 248, align: "center", padding: { x: 4, y: 12 } };
         Object.entries(PERKS).forEach(([perk, { label }], i) => {
             const pick = () => this.pick(perk, data);
-            menu.addButton(30 + Math.floor(i / 2) * 60, `${i + 1}) ${label}`, pick)
-                .setX(i % 2 ? 128 : -128)
-                .setStyle({ fontSize: "17px", fixedWidth: 248, align: "center", padding: { x: 4, y: 12 } });
+            menu.addButton(30 + Math.floor(i / 2) * 60, `${i + 1}) ${label}`, pick, look)
+                .setX(i % 2 ? 128 : -128);
             this.input.keyboard.once(`keydown-${["ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX"][i]}`, pick);
         });
         if (current) menu.addText(0, 205, `Replaces your ${PERKS[current].label}`, 18, COLORS.dim);
 
-        if (this.cache.audio.exists("prize")) this.sound.play("prize", { volume: 0.5 });
+        if (this.cache.audio.exists("prize")) playSound(this, "prize", { volume: 0.5 });
     }
 
     pick(perk, data) {

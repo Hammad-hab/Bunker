@@ -327,7 +327,7 @@ export class Player extends Entity {
 
         const SHOT = this.gun;
         this.scene.sfx.shot(this.gunName);
-        this.scene.cameras.main.shake(90, 0.002);
+        this.scene.shake(90, 0.002);
         const target = this.targets(SHOT.range)[0];
         const gunY = this.body.top + 10;
         const facing = this.flipX ? -1 : 1;

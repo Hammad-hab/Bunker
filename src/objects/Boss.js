@@ -355,7 +355,7 @@ export class Boss extends Enemy {
     slam(reach) {
         const { scene } = this;
         scene.sfx.explosion();
-        scene.cameras.main.shake(250, 0.008);
+        scene.shake(250, 0.008);
         const wave = scene.add.ellipse(this.x, this.y, reach * 2, 24).setStrokeStyle(3, 0xff9a3c).setDepth(6).setScale(0.2);
         scene.tweens.add({
             targets: wave, scale: 1, alpha: 0, duration: 350, ease: "Cubic.easeOut", onComplete: () => wave.destroy(),
@@ -388,7 +388,7 @@ function eruption(scene, x, y, damage) {
 
     scene.time.delayedCall(WARNING_MS, () => {
         glow.destroy();
-        scene.cameras.main.shake(120, 0.004);
+        scene.shake(120, 0.004);
         for (const [color, width, height] of [[0xd0342c, 26, 56], [0xff9a3c, 17, 46], [0xfff1b8, 8, 34]]) {
             const flame = scene.add.ellipse(x, y, width, height, color, 0.9).setOrigin(0.5, 1).setDepth(6).setScale(1, 0.1);
             scene.tweens.add({

@@ -99,6 +99,10 @@ export class StartMenu extends Phaser.Scene {
             menu.addText(-212, -8, PERKS[perk].label, 14, COLORS.gold);
         }
 
+        const small = { fontSize: '16px', fixedWidth: 84, align: 'center', padding: { x: 4, y: 7 } };
+        menu.addButton(-65, 'Settings', () => this.scene.start('SettingsScene', { back: 'StartMenu' }), small).setX(218);
+        menu.addButton(-25, 'Credits', () => this.scene.start('CreditsScene'), small).setX(218);
+
         //controls
         const controls = [
             ['A / D', 'Move'],

@@ -1,11 +1,42 @@
 import Phaser from "phaser";
+import { settings } from "../settings";
 
 // const FOOTSTEP_VOLUME=0.1
 // const SCREM_VARIATION=12 
 const FOOTSTEP_MS = 300; 
 const SCREAM_MAX_VOLUME = 0.25;
 const SCREM_GAP_MS = [2000, 5000];
-const MUSIC_VOLUME = 0.22; // the tracks are mastered loud
+
+// Loudest the settings go. At the default settings music plays at 0.22 (the tracks are
+// mastered loud) and effects at the volumes written below.
+const MUSIC_MAX = 0.44;
+const SFX_MAX = 1.25;
+const sfxVolume = (volume) => volume * settings.sfxVolume * SFX_MAX;
+
+export function playSound(scene, key, { volume = 1, ...config } = {}) {
+    if (settings.sfxVolume) scene.sound.play(key, { ...config, volume: sfxVolume(volume) });
+}
+
+// Short beep, made without a sound file
+export function blip(scene, freq, seconds, volume) {
+    const { context, destination, mute } = scene.sound;
+    if (!context || mute || !settings.sfxVolume) return;
+
+    const now = context.currentTime;
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+
+    osc.type = "square";
+    osc.frequency.value = freq;
+
+    gain.gain.setValueAtTime(sfxVolume(volume), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
+
+    osc.connect(gain).connect(destination ?? context.destination);
+
+    osc.start(now);
+    osc.stop(now + seconds);
+}
 
 export function preloadSfx(scene) {
     scene.load.audio("footstep", "/sfx/footstep_carpet_001.ogg");
@@ -31,6 +62,7 @@ export class Sfx {
         this.nextStep = 0;
         this.screamTimer = 1000;
         this.scream = null;
+        this.musicLevel = 0;
 
         // scene.events.on("shutdown", () => this.scream.stop());
 
@@ -49,7 +81,7 @@ export class Sfx {
             if (scene.player.isDead || scene.leaving) return;
             this.music = scene.sound.add(key, { loop: true, volume: 0 });
             this.music.play();
-            this.fadeMusic(MUSIC_VOLUME, 1500);
+            this.fadeMusic(1, 1500);
         };
 
         if (scene.cache.audio.exists(key)) return start();
@@ -58,18 +90,23 @@ export class Sfx {
         scene.load.start();
     }
 
-    fadeMusic(volume, duration) {
+    // level: 0 is silent, 1 is the volume from the settings
+    fadeMusic(level, duration) {
         if (!this.music) return;
-        this.scene.tweens.killTweensOf(this.music);
-        this.scene.tweens.add({ targets: this.music, volume, duration });
+        this.scene.tweens.killTweensOf(this);
+        this.scene.tweens.add({ targets: this, musicLevel: level, duration, onUpdate: () => this.updateMusic() });
+    }
+
+    updateMusic() {
+        this.music?.setVolume(settings.music ? this.musicLevel * settings.musicVolume * MUSIC_MAX : 0);
     }
 
     waveStart() {
-        this.scene.sound.play("wave-start", { volume: 2.2 }); // a quiet recording
+        playSound(this.scene, "wave-start", { volume: 2.2 }); // a quiet recording
     }
 
     reload() {
-        this.scene.sound.play("reload", { volume: 0.6 });
+        playSound(this.scene, "reload", { volume: 0.6 });
     }
 
     footstep(now) {
@@ -77,7 +114,7 @@ export class Sfx {
 
         this.nextStep = now + FOOTSTEP_MS;
 
-        this.scene.sound.play("footstep", {
+        playSound(this.scene, "footstep", {
             volume: 0.4,
             rate: Phaser.Math.FloatBetween(0.9, 1.1),
         });
@@ -90,26 +127,26 @@ export class Sfx {
 
     shot(gun) {
         // the pistol is the same blast, higher and shorter
-        this.scene.sound.play("shotgun", gun === "pistol" ? { volume: 0.35, rate: 1.7 } : { volume: 0.5 });
+        playSound(this.scene, "shotgun", gun === "pistol" ? { volume: 0.35, rate: 1.7 } : { volume: 0.5 });
 
         // this.scene.sound.play("shotgun", { volume: 1 });
     }
 
     explosion() {
         // the shotgun blast slowed down, until there is a real explosion sound
-        this.scene.sound.play("shotgun", { volume: 0.9, rate: 0.5 });
+        playSound(this.scene, "shotgun", { volume: 0.9, rate: 0.5 });
     }
 
     roar() {
-        this.scene.sound.play("scream", { volume: 0.5, rate: 0.5 });
+        playSound(this.scene, "scream", { volume: 0.5, rate: 0.5 });
     }
 
     rumble() {
-        this.scene.sound.play("shotgun", { volume: 0.5, rate: 0.25 });
+        playSound(this.scene, "shotgun", { volume: 0.5, rate: 0.25 });
     }
 
     hurt() {
-        this.scene.sound.play("hurt", {
+        playSound(this.scene, "hurt", {
             volume: 0.5,
             rate: Phaser.Math.FloatBetween(0.95, 1.05),
         });
@@ -119,27 +156,27 @@ export class Sfx {
         this.fadeMusic(0, 1200);
         this.scream?.stop();
         this.scene.sound.stopByKey("hurt");
-        this.scene.sound.play("death", { volume: 0.6 });
+        playSound(this.scene, "death", { volume: 0.6 });
 
         // this.scene.sound.stopAll();
     }
 
     bite() {
-        this.scene.sound.play("bite", {
+        playSound(this.scene, "bite", {
             volume: 0.4,
             rate: Phaser.Math.FloatBetween(0.9, 1.1),
         });
     }
 
     zombieDeath() {
-        this.scene.sound.play("zombie-death", {
+        playSound(this.scene, "zombie-death", {
             volume: 0.35,
             rate: Phaser.Math.FloatBetween(0.8, 1.2),
         });
     }
 
     prize() {
-        this.scene.sound.play("prize", { volume: 0.5 });
+        playSound(this.scene, "prize", { volume: 0.5 });
     }
 
     click() {
@@ -163,28 +200,7 @@ export class Sfx {
     }
 
     blip(freq, seconds, volume) {
-        const { context, destination, mute } = this.scene.sound;
-        if (!context || mute) return;
-
-        const now = context.currentTime;
-        const osc = context.createOscillator();
-        const gain = context.createGain();
-
-        osc.type = "square";
-        osc.frequency.value = freq;
-
-        gain.gain.setValueAtTime(volume, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + seconds);
-
-        osc.connect(gain).connect(destination ?? context.destination);
-
-        osc.start(now);
-        osc.stop(now + seconds);
-
-        // osc.start(now);
-        // osc.start(now + seconds);
-
-        // gain.gain.value = 0;
+        blip(this.scene, freq, seconds, volume);
     }
 
     update(delta, zombies, player) {
@@ -218,7 +234,7 @@ export class Sfx {
         });
 
         this.scream.play({
-            volume: SCREAM_MAX_VOLUME * close * Phaser.Math.FloatBetween(0.4, 1),
+            volume: sfxVolume(SCREAM_MAX_VOLUME * close * Phaser.Math.FloatBetween(0.4, 1)),
             rate: Phaser.Math.FloatBetween(0.75, 1.25),
         });
 

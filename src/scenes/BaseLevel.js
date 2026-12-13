@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { settings } from "../settings";
 
 const FLIP_X = 1;
 const FLIP_Y = 2;
@@ -429,6 +430,10 @@ export class BaseLevel extends Phaser.Scene {
         });
     }
 
+    shake(duration, intensity) {
+        if (settings.shake) this.cameras.main.shake(duration, intensity);
+    }
+
     drawExplosion(x, y) {
         const { radius } = this.blast;
         const done = (tween, [target]) => target.destroy();
@@ -457,7 +462,7 @@ export class BaseLevel extends Phaser.Scene {
                 onComplete: done,
             });
         }
-        this.cameras.main.shake(250, 0.008);
+        this.shake(250, 0.008);
     }
 
     // Joins neighbouring ladder tiles into climbable ladders. Works for any tile size.

@@ -25,7 +25,7 @@ export class Door {
 
         this.rise(0);
         scene.sfx.rumble();
-        scene.cameras.main.shake(RISE_MS, 0.003);
+        scene.shake(RISE_MS, 0.003);
         scene.tweens.addCounter({
             from: 0,
             to: 1,

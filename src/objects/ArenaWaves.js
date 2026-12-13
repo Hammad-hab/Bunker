@@ -58,7 +58,7 @@ export class ArenaWaves extends WaveSpawner {
         boss.setAlpha(0);
         scene.tweens.add({ targets: boss, alpha: 1, duration: 600 });
         scene.sfx.roar();
-        scene.cameras.main.shake(500, 0.006);
+        scene.shake(500, 0.006);
     }
 
     onBossKilled() {

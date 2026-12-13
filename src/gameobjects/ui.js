@@ -53,8 +53,9 @@ export function addMenu(scene) {
         menu.add(label);
         return label;
     };
-    menu.addButton = (y, message, onClick) => {
-        const button = addButton(scene, 0, y, message, onClick, style);
+    // look: other text style settings. They only all work when given here, not with setStyle().
+    menu.addButton = (y, message, onClick, look) => {
+        const button = addButton(scene, 0, y, message, onClick, { ...style, ...look });
         menu.add(button);
         return button;
     };

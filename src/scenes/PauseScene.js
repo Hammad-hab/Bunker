@@ -12,7 +12,7 @@ export class PauseScene extends Phaser.Scene {
 
         this.add.rectangle(width / 2, height / 2, width, height, 0x0b0710, 0.75);
         const menu = addMenu(this);
-        menu.addText(0, -130, "Paused", 56);
+        menu.addText(0, -160, "Paused", 56);
 
         const resume = () => {
             this.scene.get(level).input.keyboard.resetKeys(); // forget keys held when pausing
@@ -21,13 +21,14 @@ export class PauseScene extends Phaser.Scene {
             this.scene.stop();
         };
 
-        menu.addButton(-40, "Resume", resume);
-        menu.addButton(30, "Restart", () => {
+        menu.addButton(-75, "Resume", resume);
+        menu.addButton(-5, "Settings", () => this.scene.start("SettingsScene", { back: "PauseScene", level }));
+        menu.addButton(65, "Restart", () => {
             this.sound.stopAll();
             this.scene.stop(level);
             this.scene.start("Level1", { run: null });
         });
-        menu.addButton(100, "Main menu", () => {
+        menu.addButton(135, "Main menu", () => {
             this.sound.stopAll();
             this.scene.stop(level);
             this.scene.start("StartMenu");
