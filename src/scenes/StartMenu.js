@@ -33,7 +33,7 @@ export class StartMenu extends Phaser.Scene {
         // `/bg-44.png`
         // );
 
-        BG_KEYS.forEach(key => this.load.image(key, `/${key}.png`)); // NEW
+        BG_KEYS.forEach(key => this.load.image(key, `/parallax/${key}.png`)); // NEW
     }
 
     create(){
@@ -77,14 +77,14 @@ export class StartMenu extends Phaser.Scene {
 
 
         //title
-        this.add.text(viewW/2,viewH/2 - 50,'Bunker',{fontSize:'64px',fill:'#ffffff', stroke:'#000000',strokeThickness:6})
+        this.add.text(viewW/2,viewH/2 - 50,'Bunker',{fontSize:'86px',fill:'#ffffff', fontFamily: "russianfaded"})
             .setOrigin(.5,.5)
             .setDepth(1);
         
         //start button
         const startButton = this.add.text(viewW/2, viewH/2 + 50, 'Start Game',
             {
-                fontSize: '32px', fontStyle: 'bold', color:'#ffffff', backgroundColor:'#333333'
+                fontSize: '32px', fontStyle: 'bold', color:'#ffffff', backgroundColor:'#333333', fontFamily: "russianfaded"
             })
             .setOrigin(.5,.5)
             .setDepth(1)

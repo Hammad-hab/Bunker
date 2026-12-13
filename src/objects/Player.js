@@ -1,83 +1,334 @@
-import Phaser from 'phaser';
-import { Entity } from './Entity'; // NEW
+import Phaser from "phaser";
+import { Entity } from "./Entity";
 
-// export class Player extends Phaser.Physics.Arcade.Sprite {
-export class Player extends Entity { // NEW
-    constructor({scene, x, y, texture, moveSpeed, jumpSpeed}){//can add frame later for like animations and stuff
-        super(scene,x,y,texture);
-        
-        // Entity does these now
-        // scene.add.existing(this)
-        // this.scene = scene
-        // scene.physics.add.existing(this)
+// name: [file, frame count, fps, repeat, feetX]
+const ANIMS = {
+    idle: ['Idle', 6, 6, -1, 63],
+    run: ['Run', 8, 12, -1, 53],
+    walk: ['Walk', 8, 10, -1, 63],
+    jump: ['Jump', 11, 12, 0, 64],
+    shot: ['Shot', 12, 18, 0, 35],
+    melee: ['Attack_1', 6, 14, 0, 59],
+    stab: ['Attack_2', 3, 10, 0, 59],
+    reload: ['Recharge', 12, 10, 0, 60],
+    hurt: ['Hurt', 2, 8, 0, 58],
+    dead: ['Dead', 4, 6, 0, 63],
+};
 
-        //physics constants and stuff
-        // this.setCollideWorldBounds(true);
+// const MAX_HEALTH = 120;
+// const INVULNERABLE_MS = 500;
+// const MAG_SIZE = 8;
+// const START_RESERVE = 50;
+// changed these a few times, current values felt better
 
-        this.moveSpeed = moveSpeed
-        this.jumpSpeed = jumpSpeed
+const MAX_HEALTH = 100;
+const INVULNERABLE_MS = 700;
+const MAG_SIZE = 6;
+const START_RESERVE = 30;
 
+const SHOT = { damage: 50, range: 200, frame: 3 };
+const MELEE = { damage: 35, range: 30, frame: 2 };
 
+// const SHOT = { damage: 100, range: 300, frame: 5 };
+// one shotting everything was getting boring
+
+export function preloadRaider(scene) {
+    for (const [name, [file]] of Object.entries(ANIMS)) {
+        scene.load.spritesheet(`raider-${name}`, `/spritesheets/Raider_1/${file}.png`, {
+            frameWidth: 128,
+            frameHeight: 128,
+        });
+
+        // scene.load.image(`raider-${name}`, `/spritesheets/Raider_1/${file}.png`);
+        // spritesheet needed for the animation frames
+    }
+}
+
+export function createRaiderAnims(scene) {
+    for (const [name, [, count, frameRate, repeat]] of Object.entries(ANIMS)) {
+        const key = `raider-${name}`;
+        if (scene.anims.exists(key)) continue;
+
+        // const range = { start: 0, end: count };
+        // one frame too many
+
+        const range = name === 'jump' ? { start: 4, end: 8 } : { start: 0, end: count - 1 };
+
+        scene.anims.create({
+            key,
+            frames: scene.anims.generateFrameNumbers(key, range),
+            frameRate,
+            repeat,
+        });
+
+        // scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(key), frameRate });
+        // repeat wasn't being set so everything just stopped
+    }
+}
+
+export class Player extends Entity {
+    constructor({scene, x, y, moveSpeed, jumpSpeed}){
+        super(scene, x, y, 'raider-idle');
+
+        this.moveSpeed = moveSpeed;
+        this.jumpSpeed = jumpSpeed;
         this.lastGrounded = -1000;
         this.lastJumpPressed = -1000;
-        
-        this.speed = 200; //measurement in pixels i think
-        this.jumpForce = -10000; //to test
-        // this.health = 100; //yeah idk what to do with this yet i just feel like we'll need it if we want enemies
+        this.busy = false;
+        this.ammo = MAG_SIZE;
+        this.reserve = START_RESERVE;
+        this.damageMult = 1;
+        this.maxHealth = MAX_HEALTH;
+        this.health = MAX_HEALTH;
+        this.isDead = false;
+        this.hurtAt = -INVULNERABLE_MS;
+
+        this.setScale(0.5);
+        this.body.setSize(24, 64);
+
+        // this.body.setSize(128, 128);
+        // hitbox was basically the entire sprite
+
+        this.on('animationstart', () => this.alignFrame());
+
+        this.on('animationupdate', (anim, frame) => {
+            if (anim.key === 'raider-shot' && frame.textureFrame === SHOT.frame) this.shoot();
+            if (anim.key === 'raider-melee' && frame.textureFrame === MELEE.frame) this.melee();
+
+            // if (anim.key === 'raider-shot') this.shoot();
+            // shot animation has 12 frames...
+        });
+
+        this.play('raider-idle');
     }
 
-    update(cursors, time){//game loop area
+    update(cursors, time){
+        if (this.isDead) return;
         super.update(cursors, time);
+
+        if (this.body.top > this.scene.mapH) {
+            this.die();
+            this.body.enable = false;
+            return;
+
+            // this.setVelocityY(0);
+            // still fell forever
+        }
+
+        this.handleActions();
         this.handleMovement(cursors, time);
-        this.handleHealth();
+        this.handleAnimation();
+        this.alignFrame();
     }
 
-    //TODO
-    //handlemovement does what it says it does
+    freeze() {
+        this.setVelocityX(0);
+        if (!this.busy) this.anims.play('raider-idle', true);
+        this.alignFrame();
+
+        // this.setVelocity(0, 0);
+        // don't want to cancel vertical physics here
+    }
+
+    takeDamage(amount) {
+        const now = this.scene.time.now;
+        if (this.isDead || now - this.hurtAt < INVULNERABLE_MS) return;
+
+        this.hurtAt = now;
+        this.health = Math.max(0, this.health - amount);
+
+        // this.health -= amount;
+        // could go below zero
+
+        if (this.health === 0) return this.die();
+
+        this.scene.vignette.flash();
+        this.scene.sfx.hurt();
+        this.setTint(0xff6666);
+        this.scene.time.delayedCall(200, () => this.clearTint());
+
+        // this.setTint(0xff0000);
+    }
+
+    die() {
+        if (this.isDead) return;
+
+        this.isDead = true;
+        this.health = 0;
+        this.clearTint();
+        this.setVelocityX(0);
+        this.play('raider-dead');
+        this.scene.vignette.die();
+        this.scene.sfx.death();
+        this.scene.onPlayerDeath();
+
+        // this.destroy();
+    }
+
+    // keeps feet aligned between spritesheets
+    alignFrame() {
+        const name = this.anims.currentAnim?.key.replace('raider-', '');
+        if (!name) return;
+
+        let feetX = ANIMS[name][4];
+        if (this.flipX) feetX = 128 - feetX;
+
+        this.setOrigin(feetX / 128, 0.5);
+        this.body.setOffset(feetX - 12, 64);
+
+        // this.setOrigin(0.5, 0.5);
+    }
+
+    get grounded() {
+        return this.body.blocked.down || this.body.touching.down;
+
+        // return this.body.blocked.down;
+    }
+
+    handleActions(){
+        const { E, Q, R } = this.scene.keys;
+        const { JustDown } = Phaser.Input.Keyboard;
+        const fire = JustDown(E);
+        const hit = JustDown(Q);
+        const reload = JustDown(R);
+
+        if (this.busy) return;
+
+        if (hit) this.act('melee');
+        else if (fire && this.ammo > 0) {
+            this.ammo--;
+            this.act('shot');
+        } else if (this.reserve > 0 && ((reload && this.ammo < MAG_SIZE) || fire)) {
+            this.act('reload', () => {
+                const rounds = Math.min(MAG_SIZE - this.ammo, this.reserve);
+                this.ammo += rounds;
+                this.reserve -= rounds;
+            });
+
+            // this.ammo = MAG_SIZE;
+        }
+    }
+
+    act(name, onDone) {
+        this.busy = true;
+
+        this.once(`animationcomplete-raider-${name}`, () => {
+            this.busy = false;
+            onDone?.();
+        });
+
+        this.play(`raider-${name}`);
+
+        // this.anims.play(`raider-${name}`, true);
+    }
+
+    targets(range) {
+        const dir = this.flipX ? -1 : 1;
+        const gunY = this.body.top + 10;
+
+        return this.scene.enemies.getChildren()
+            .filter((e) => {
+                const dist = (e.x - this.x) * dir;
+                return !e.isDead && dist > -6 && dist <= range &&
+                    gunY >= e.body.top - 4 && gunY <= e.body.bottom;
+            })
+            .sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x));
+
+        // return this.scene.enemies.getChildren().filter(e => !e.isDead);
+    }
+
+    shoot() {
+        // const ray = new Phaser.Geom.Line(
+        //     this.x,
+        //     gunY,
+        //     target.x,
+        //     target.y
+        // );
+
+        this.scene.sfx.shot();
+        const target = this.targets(SHOT.range)[0];
+        if (!target) return;
+
+        const dir = Math.sign(target.x - this.x);
+        const gunY = this.body.top + 10;
+
+        // walls stop the shot
+        for (let x = this.x; (target.x - x) * dir > 0; x += dir * 8) {
+            if (this.scene.isSolidAt(x, gunY)) return;
+        }
+
+        target.takeDamage(SHOT.damage * this.damageMult);
+
+        // target.health -= SHOT.damage;
+    }
+
+    melee() {
+        this.targets(MELEE.range).forEach((e) => e.takeDamage(MELEE.damage * this.damageMult));
+
+        // this.targets(100).forEach(e => e.takeDamage(100));
+    }
+
     handleMovement(cursors, time){
-        //ill do this later probably
-        //     const body = this.player.body;
         const now = time.now;
-        const scene = this.scene 
+        const scene = this.scene;
         const left = cursors.left.isDown || scene.keys.A.isDown;
         const right = cursors.right.isDown || scene.keys.D.isDown;
+
         if (left && !right) {
-          this.setVelocityX(-this.moveSpeed);
-          this.setFlipX(true);
+            this.setVelocityX(-this.moveSpeed);
+            if (!this.busy) this.setFlipX(true);
         } else if (right && !left) {
-          this.setVelocityX(this.moveSpeed);
-          this.setFlipX(false);
+            this.setVelocityX(this.moveSpeed);
+            if (!this.busy) this.setFlipX(false);
         } else {
-          this.setVelocityX(0);
-          
+            this.setVelocityX(0);
         }
-        if (this.body.blocked.down || this.body.touching.down) this.lastGrounded = now;
-    
+
+        if (this.busy && this.grounded) this.setVelocityX(0);
+        if (this.grounded) this.lastGrounded = now;
+
         const jumpPressed =
-          Phaser.Input.Keyboard.JustDown(cursors.up) ||
-          Phaser.Input.Keyboard.JustDown(scene.keys.W) ||
-          Phaser.Input.Keyboard.JustDown(scene.keys.SPACE);
+            Phaser.Input.Keyboard.JustDown(cursors.up) ||
+            Phaser.Input.Keyboard.JustDown(scene.keys.W) ||
+            Phaser.Input.Keyboard.JustDown(scene.keys.SPACE);
+
         if (jumpPressed) this.lastJumpPressed = now;
-    
-        if (now - this.lastJumpPressed < 120 && now - this.lastGrounded < 100) {
-          this.setVelocityY(-this.jumpSpeed);
-          this.lastJumpPressed = -1000;
-          this.lastGrounded = -1000;
+
+        if (!this.busy && now - this.lastJumpPressed < 120 && now - this.lastGrounded < 100) {
+            this.setVelocityY(-this.jumpSpeed);
+            this.lastJumpPressed = -1000;
+            this.lastGrounded = -1000;
         }
-    
+
+        // if (jumpPressed && this.grounded) this.setVelocityY(-this.jumpSpeed);
+
         const jumpReleased =
-          Phaser.Input.Keyboard.JustUp(cursors.up) ||
-          Phaser.Input.Keyboard.JustUp(scene.keys.W) ||
-          Phaser.Input.Keyboard.JustUp(scene.keys.SPACE);
+            Phaser.Input.Keyboard.JustUp(cursors.up) ||
+            Phaser.Input.Keyboard.JustUp(scene.keys.W) ||
+            Phaser.Input.Keyboard.JustUp(scene.keys.SPACE);
+
         if (jumpReleased && this.body.velocity.y < 0) {
-          this.setVelocityY(this.body.velocity.y * 0.5);
+            this.setVelocityY(this.body.velocity.y * 0.5);
         }
-    
-        // if (this.player.y > this.mapH + this.tileH * 3) this.respawn();
+
+        // this.setVelocityY(-this.jumpSpeed * 0.5);
     }
-    
-    handleHealth(){
-        //this is for, well, yk
-        //ill do it later as well
+
+    handleAnimation() {
+        if (this.busy) return;
+
+        let name = 'idle';
+
+        if (this.scene.time.now - this.hurtAt < 250) name = 'hurt';
+        else if (!this.grounded) name = 'jump';
+        else if (this.body.velocity.x !== 0) name = 'run';
+
+        this.anims.play(`raider-${name}`, true);
+
+        if (this.grounded && this.body.velocity.x !== 0) {
+            this.scene.sfx.footstep(this.scene.time.now);
+        }
+
+        // if (this.body.velocity.x > 0) name = 'run';
     }
 }

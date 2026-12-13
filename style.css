@@ -1,6 +1,14 @@
+  @font-face {
+        font-family: russianfaded;
+        src: url('fonts/BladeRunnerScreenPlay.ttf');
+        font-weight:400;
+        font-weight:normal;
+      }
+      
 body {
     margin: 0;
     padding: 0;
+    font-family: russianfaded;
     color: rgba(255, 255, 255, 0.87);
     background-color: #1c172e;
 }

@@ -1,52 +1,70 @@
-// NOTE from Hammad: this thing currently is just tied to the platforer asset pack, we'll need to change that
 import Phaser from "phaser";
 
-export const DEFAULT_TILE_NAMES = [
-    "Bonus",
-    "Brick 01",
-    "Brick 02",
-    "Bridge Part 01",
-    "Bridge Part 02",
-    "Ground 01",
-    "Ground 02",
-    "Ground 03",
-    "Ground 04",
-    "Ground 05",
-    "Ground 06",
-    "Ground 07",
-    "Ground 08",
-    "Ground 09",
-    "Ground 10",
-    "Ground 11",
-    "Ground 12",
-    "Ground 13",
-    "Ground Additional 01",
-    "Ground Additional 02",
-    "Ground Additional 03",
-    "Ground Additional 04",
-    "Ground Additional 05",
-    "Ground Additional 06",
-    "Ground Additional 07",
-    "Ladder",
-    "Spike",
-    "Stone",
-    "Wooden Barrel",
-    "Wooden Box",
-];
+const FLIP_X = 1;
+const FLIP_Y = 2;
 
-const DEFAULT_TILE_URL = (name) =>
-    `/Platformer/Plague_Town_2D_Platformer_Tileset_Platformer - ${name}.png`;
+// Draw order: parallax < background tiles < everything else (blocks, player, enemies)
+const PARALLAX_DEPTH = -1000;
+const BACKGROUND_DEPTH = -100;
 
+// Maps LDtk enum value ids (set via "Enum tags" on a tileset) to tile behaviour.
+// Anything without a tag is "decor" (no collision). Compared case-insensitively.
+const DEFAULT_TILE_TYPES = {
+    collidable: "solid",
+    hazard: "hazard",
+    spike: "hazard",
+    decor: "decor",
+    background: "background", // no collision, always behind blocks and player
+    ignore: "ignore",
+    spawn: "spawn", // marks where the player starts (not drawn)
+    playerspawn: "spawn",
+    player_spawn: "spawn",
+    playerstart: "spawn",
+};
+
+// Slope surface height at the tile's LEFT and RIGHT edge, as a fraction of the tile
+// height measured from the top (0 = top edge, 1 = bottom edge). Keys are LDtk enum
+// value ids (lowercase). Other shapes can be set per tile with tileset custom data,
+// e.g. "slope 1 0.5" (see buildTilesetInfo).
+const DEFAULT_SLOPES = {
+    slopeup: [1, 0], //   "/"  rises to the right
+    slopedown: [0, 1], // "\"  rises to the left
+};
 
 export class BaseLevel extends Phaser.Scene {
-
+    /**
+     * config:
+     *   mapUrl          URL of the .ldtk file (required)
+     *   levelId         LDtk level identifier, e.g. "Level_0" (default: first level)
+     *   tilesetUrl      (relPath, tilesetDef) => url. Default: relPath resolved against mapUrl
+     *   tileTypes       override of enum-tag -> type map
+     *   decorLayers     layer identifiers whose tiles are always decor (no collision)
+     *   backgroundLayers  layer identifiers drawn entirely as background (default: "Background")
+     *   slopeShapes     override of enum-tag -> [leftY, rightY] slope map
+     *   gravityTiles, boundsCollision as before
+     */
     constructor(key, config = {}) {
         super(key);
         this.levelKey = key;
         this.mapUrl = config.mapUrl;
-        this.tileNames = config.tileNames ?? DEFAULT_TILE_NAMES;
-        this.tileUrl = config.tileUrl ?? DEFAULT_TILE_URL;
-        this.mapScale = 1; // NEW: Enemy and Parallax read this
+        this.levelId = config.levelId ?? null;
+        this.tilesetUrl =
+            config.tilesetUrl ??
+            ((relPath) =>
+                new URL(
+                    relPath,
+                    new URL(this.mapUrl, window.location.href),
+                ).href);
+        this.tileTypes = config.tileTypes ?? DEFAULT_TILE_TYPES;
+        this.decorLayers = new Set(config.decorLayers ?? []);
+        this.backgroundLayers = new Set(
+            config.backgroundLayers ?? ["Background"],
+        );
+        this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
+        this.slopes = new Map(); // "col,row" -> { left, right }
+        this.slopeBodies = new Set(); // game objects that walk on slopes
+        this.maxSlopeRatio = 1; // steepest slope used (rise per unit of width)
+        this.mapScale = 1; // Enemy and Parallax read this
         this.gravityTiles = config.gravityTiles ?? 35;
         this.boundsCollision = config.boundsCollision ?? [
             true,
@@ -58,9 +76,23 @@ export class BaseLevel extends Phaser.Scene {
 
     preload() {
         this.load.json(this.mapCacheKey, this.mapUrl);
-        this.tileNames.forEach((name, id) => {
-            this.load.image(this.tileTextureKey(id), this.tileUrl(name));
+
+        // Tilesets are only known once the project JSON is parsed,
+        // so queue their images as soon as it arrives.
+        this.load.once(`filecomplete-json-${this.mapCacheKey}`, () => {
+            const project = this.cache.json.get(this.mapCacheKey);
+            for (const ts of project?.defs?.tilesets ?? []) {
+                if (!ts.relPath) continue; // embedded/internal atlas not supported
+                // Loaded as a plain image; frames are cut per tile from LDtk's
+                // own `src` pixel coords (see tileFrame), so atlases whose size
+                // isn't a multiple of the grid still work.
+                this.load.image(
+                    this.tilesetKey(ts.uid),
+                    this.tilesetUrl(ts.relPath, ts),
+                );
+            }
         });
+
         this.preloadExtra();
     }
 
@@ -70,6 +102,7 @@ export class BaseLevel extends Phaser.Scene {
     }
 
     update(time, delta) {
+        this.resolveSlopes(); // after the physics step, before entities react
         this.updateLevel(time, delta);
     }
 
@@ -78,38 +111,138 @@ export class BaseLevel extends Phaser.Scene {
     onLevelLoaded() {}
     updateLevel(time, delta) {}
 
-    getTileType(name) {
-        if (name === "Ladder") return "decor";
-        if (name === "Spike") return "hazard";
-        return "solid";
-    }
-
     get mapCacheKey() {
         return `level-data-${this.levelKey}`;
     }
 
-    tileTextureKey(id) {
-        return `tile-${id}`;
+    tilesetKey(uid) {
+        return `tileset-${uid}`;
+    }
+
+    // Returns a frame name for the tile's source rect, creating it on first use.
+    tileFrame(texKey, src, size) {
+        const name = `${src[0]},${src[1]}`;
+        const tex = this.textures.get(texKey);
+        if (!tex.has(name)) {
+            const img = tex.getSourceImage();
+            const w = Math.min(size, img.width - src[0]);
+            const h = Math.min(size, img.height - src[1]);
+            tex.add(name, 0, src[0], src[1], w, h);
+        }
+        return name;
+    }
+
+    // Override for custom rules. `tileId` is the index in the tileset grid.
+    getTileType(tileId, tilesetInfo, layer) {
+        // the spawn marker works on any layer, including decor and background
+        if (tilesetInfo.typeById.get(tileId) === "spawn") return "spawn";
+        if (this.backgroundLayers.has(layer.__identifier)) return "background";
+        if (this.decorLayers.has(layer.__identifier)) return "decor";
+        return tilesetInfo.typeById.get(tileId) ?? "decor";
     }
 
     loadLevel() {
-        const data = this.cache.json.get(this.mapCacheKey);
-        if (!data) {
+        const project = this.cache.json.get(this.mapCacheKey);
+        if (!project) {
             throw new Error(
                 `[BaseLevel] Map "${this.mapUrl}" was not loaded for scene "${this.levelKey}"`,
             );
         }
 
-        this.mapData = data;
-        this.tileW = data.tilewidth;
-        this.tileH = data.tileheight;
-        this.mapW = data.width * this.tileW;
-        this.mapH = data.height * this.tileH;
+        const level = this.levelId
+            ? project.levels.find((l) => l.identifier === this.levelId)
+            : project.levels[0];
+        if (!level) {
+            throw new Error(
+                `[BaseLevel] Level "${this.levelId ?? "(first)"}" not found in "${this.mapUrl}"`,
+            );
+        }
+        if (!level.layerInstances) {
+            throw new Error(
+                `[BaseLevel] Level "${level.identifier}" has no layer data. ` +
+                    `"Save levels to separate files" is not supported; turn it off in LDtk, ` +
+                    `or the level is simply empty.`,
+            );
+        }
+
+        this.project = project;
+        this.level = level;
+        this.tilesetInfo = this.buildTilesetInfo(project);
+
+        // World tile size comes from the first non-decor tile layer, so a
+        // finer-grid decoration layer (e.g. 16px trees) doesn't change physics scale.
+        const firstTileLayer = level.layerInstances.find(
+            (l) =>
+                l.__tilesetDefUid != null &&
+                !this.decorLayers.has(l.__identifier) &&
+                !this.backgroundLayers.has(l.__identifier),
+        );
+        const grid = firstTileLayer?.__gridSize ?? project.defaultGridSize;
+        this.tileW = grid;
+        this.tileH = grid;
+        this.mapW = level.pxWid;
+        this.mapH = level.pxHei;
 
         this.createBackground();
+        // Push whatever createBackground() added to the very back
+        for (const obj of this.children.list.slice()) {
+            obj.setDepth?.(PARALLAX_DEPTH + obj.depth);
+        }
         this.setupPhysicsWorld();
-        this.buildTiles(data);
+        this.buildTiles(level);
+        this.collectEntities(level);
         this.computeSpawnColumn();
+
+        if (!this.solids.getLength()) {
+            console.warn(
+                `[BaseLevel] "${level.identifier}" produced no solid tiles ` +
+                    `(${level.layerInstances.length} layers, ` +
+                    `${this.project.defs.tilesets.length} tilesets defined). ` +
+                    `Are any tiles tagged "Collidable"? Without them, entities will fall.`,
+            );
+        }
+    }
+
+    buildTilesetInfo(project) {
+        const info = new Map();
+        for (const ts of project.defs.tilesets) {
+            const typeById = new Map();
+            const shapeById = new Map(); // slope tiles: tileId -> [leftY, rightY]
+            for (const tag of ts.enumTags ?? []) {
+                const key = tag.enumValueId.toLowerCase();
+                const shape = this.slopeShapes[key];
+                if (shape) {
+                    for (const id of tag.tileIds) {
+                        typeById.set(id, "slope");
+                        shapeById.set(id, shape);
+                    }
+                    continue;
+                }
+                const type = this.tileTypes[key];
+                if (!type) continue;
+                for (const id of tag.tileIds) {
+                    // "Collidable" never overrides a more specific tag (hazard, slope, etc.)
+                    if (type === "solid" && typeById.has(id)) continue;
+                    typeById.set(id, type);
+                }
+            }
+            // Custom data on a tile, e.g. "slope 1 0.5" = left edge at the bottom,
+            // right edge halfway up (a gentle slope).
+            for (const cd of ts.customData ?? []) {
+                // numbers may go outside 0..1 for slopes that leave the tile (steep ones)
+                const m = /^\s*slope\s+(-?[\d.]+)\s+(-?[\d.]+)\s*$/i.exec(cd.data ?? "");
+                if (!m) continue;
+                typeById.set(cd.tileId, "slope");
+                shapeById.set(cd.tileId, [Number(m[1]), Number(m[2])]);
+            }
+            info.set(ts.uid, { def: ts, typeById, shapeById });
+        }
+        return info;
+    }
+
+    layerTiles(layer) {
+        // Tiles layers use gridTiles; IntGrid/Auto layers use autoLayerTiles
+        return [...(layer.gridTiles ?? []), ...(layer.autoLayerTiles ?? [])];
     }
 
     setupPhysicsWorld() {
@@ -123,59 +256,177 @@ export class BaseLevel extends Phaser.Scene {
         this.decor = this.add.group();
     }
 
-    buildTiles(data) {
-        const tileset = data.tilesets[0];
-        const layer = data.layers.find((l) => l.type === "tilelayer");
-        if (!layer) throw new Error("[BaseLevel] No tile layer in map");
-
+    buildTiles(level) {
         this.columnTop = new Map();
+        this.spawnTile = null;
 
-        for (let i = 0; i < layer.data.length; i++) {
-            const raw = layer.data[i];
-            if (!raw) continue;
+        // LDtk lists layers top-most first, so draw in reverse
+        const layers = [...level.layerInstances].reverse();
 
-            // strip Tiled flip/rotate flag bits
-            const gid = raw & 0x1fffffff;
-            const tileId = gid - tileset.firstgid;
-            const key = this.tileTextureKey(tileId);
-            if (!this.textures.exists(key)) continue;
+        layers.forEach((layer, depth) => {
+            if (layer.__tilesetDefUid == null) return; // entity layer / plain IntGrid
+            const info = this.tilesetInfo.get(layer.__tilesetDefUid);
+            const texKey = this.tilesetKey(layer.__tilesetDefUid);
+            if (!info || !this.textures.exists(texKey)) return;
 
-            const tileX = i % layer.width;
-            const tileY = Math.floor(i / layer.width);
-            const x = tileX * this.tileW;
-            const y = (tileY + 1) * this.tileH;
-            const name = this.tileNames[tileId];
+            const offX = layer.__pxTotalOffsetX ?? layer.pxOffsetX ?? 0;
+            const offY = layer.__pxTotalOffsetY ?? layer.pxOffsetY ?? 0;
 
-            switch (this.getTileType(name)) {
-                case "ignore":
-                    break;
-                case "decor":
-                    this.decor.add(this.add.image(x, y, key).setOrigin(0, 1));
-                    break;
-                case "hazard": {
-                    const tile = this.spikes.create(x, y, key).setOrigin(0, 1);
-                    tile.refreshBody();
-                    break;
+            for (const t of this.layerTiles(layer)) {
+                const tileId = t.t;
+                const frame = this.tileFrame(texKey, t.src, layer.__gridSize);
+                const x = t.px[0] + offX;
+                const y = t.px[1] + offY + layer.__gridSize; // bottom edge, origin (0,1)
+                const flipX = (t.f & FLIP_X) !== 0;
+                const flipY = (t.f & FLIP_Y) !== 0;
+
+                const type = this.getTileType(tileId, info, layer);
+                if (type === "ignore") continue;
+                if (type === "spawn") {
+                    // the player's feet go at the bottom centre of this tile
+                    this.spawnTile ??= { x: x + layer.__gridSize / 2, bottom: y };
+                    continue;
                 }
-                default: {
-                    const tile = this.solids.create(x, y, key).setOrigin(0, 1);
+
+                const decorate = (img) =>
+                    img
+                        .setOrigin(0, 1)
+                        .setFlip(flipX, flipY)
+                        .setAlpha((t.a ?? 1) * (layer.__opacity ?? 1))
+                        .setDepth(depth);
+
+                if (type === "background") {
+                    this.decor.add(
+                        decorate(this.add.image(x, y, texKey, frame)).setDepth(
+                            BACKGROUND_DEPTH + depth,
+                        ),
+                    );
+                } else if (type === "decor") {
+                    this.decor.add(
+                        decorate(this.add.image(x, y, texKey, frame)),
+                    );
+                } else if (type === "slope") {
+                    // Drawn like decor; collision is handled in resolveSlopes()
+                    this.decor.add(
+                        decorate(this.add.image(x, y, texKey, frame)),
+                    );
+                    let [left, right] = info.shapeById.get(tileId);
+                    if (flipX) [left, right] = [right, left];
+                    const g = this.tileW;
+                    const key = `${Math.floor(x / g)},${Math.floor((y - layer.__gridSize) / g)}`;
+                    this.slopes.set(key, { left, right });
+                    this.maxSlopeRatio = Math.max(
+                        this.maxSlopeRatio,
+                        Math.abs(right - left),
+                    );
+                } else if (type === "hazard") {
+                    const tile = decorate(
+                        this.spikes.create(x, y, texKey, frame),
+                    );
                     tile.refreshBody();
+                } else {
+                    const tile = decorate(
+                        this.solids.create(x, y, texKey, frame),
+                    );
+                    tile.refreshBody();
+                    const tileX = Math.floor((x - offX) / this.tileW);
                     const top = y - tile.height;
                     const best = this.columnTop.get(tileX);
                     if (best === undefined || top < best)
                         this.columnTop.set(tileX, top);
                 }
             }
+        });
+    }
+
+    collectEntities(level) {
+        this.entities = [];
+        for (const layer of level.layerInstances) {
+            for (const e of layer.entityInstances ?? []) {
+                this.entities.push({
+                    name: e.__identifier,
+                    layer: layer.__identifier,
+                    x: e.px[0],
+                    y: e.px[1],
+                    width: e.width,
+                    height: e.height,
+                    pivot: e.__pivot ?? [0, 0],
+                    fields: Object.fromEntries(
+                        (e.fieldInstances ?? []).map((f) => [
+                            f.__identifier,
+                            f.__value,
+                        ]),
+                    ),
+                });
+            }
         }
     }
 
-    // NEW: so Level1 and Enemy keep working
-    addSolidCollider(obj) {
-        this.physics.add.collider(obj, this.solids);
+    getEntities(name) {
+        return this.entities.filter((e) => e.name === name);
     }
 
-    // NEW
+    addSolidCollider(obj) {
+        this.physics.add.collider(obj, this.solids);
+        this.addSlopeCollider(obj);
+    }
+
+    // Lets a sprite with an Arcade body walk up/down slope tiles.
+    addSlopeCollider(obj) {
+        this.slopeBodies.add(obj);
+    }
+
+    // Y of the slope surface under world point (x, feetY), or null if none.
+    // `snap` lets a body slightly above the surface still count as on it.
+    slopeSurfaceAt(x, feetY, snap = 0) {
+        if (!this.slopes.size) return null;
+        const g = this.tileW;
+        const col = Math.floor(x / g);
+        const r0 = Math.floor(feetY / g);
+        let best = null;
+        for (let r = r0 - 1; r <= r0 + 1; r++) {
+            const s = this.slopes.get(`${col},${r}`);
+            if (!s) continue;
+            const u = Phaser.Math.Clamp((x - col * g) / g, 0, 1);
+            const surfaceY = r * g + (s.left + (s.right - s.left) * u) * g;
+            if (
+                feetY >= surfaceY - snap &&
+                feetY <= surfaceY + g &&
+                (best === null || surfaceY < best)
+            )
+                best = surfaceY;
+        }
+        return best;
+    }
+
+    // Arcade only has box colliders, so slopes are done by hand: after the physics
+    // step, push any falling/walking body that sank into a slope back onto its surface.
+    resolveSlopes() {
+        if (!this.slopes.size) return;
+        const dt = this.game.loop.delta / 1000;
+        for (const obj of this.slopeBodies) {
+            const body = obj.body;
+            if (!obj.active || !body || !body.enable) continue;
+            if (body.velocity.y < 0) continue; // jumping up: let it leave the slope
+            // follow the slope downhill instead of hopping off it
+            const snap =
+                Math.abs(body.velocity.x) * dt * this.maxSlopeRatio + 2;
+            const surface = this.slopeSurfaceAt(
+                body.position.x + body.halfWidth,
+                body.bottom,
+                snap,
+            );
+            if (surface === null) continue;
+            body.position.y += surface - body.bottom;
+            body.velocity.y = 0;
+            body.blocked.down = true;
+            body.touching.down = true;
+            body.touching.none = false;
+        }
+    }
+
     isSolidAt(x, y) {
+        if (this.slopeSurfaceAt(x, y) !== null) return true;
         return this.physics
             .overlapRect(x - 1, y - 1, 2, 2, false, true)
             .some((body) => this.solids.contains(body.gameObject));
@@ -195,6 +446,23 @@ export class BaseLevel extends Phaser.Scene {
     }
 
     getSpawnPoint(entityHeight = 0, clearance = 20) {
+        if (this.spawnTile) {
+            return {
+                x: this.spawnTile.x,
+                y: this.spawnTile.bottom - entityHeight,
+            };
+        }
+        // Otherwise an entity named "PlayerStart" placed in LDtk
+        const start = this.getEntities("PlayerStart")[0];
+        if (start) {
+            return {
+                x: start.x + (0.5 - start.pivot[0]) * start.width,
+                y:
+                    start.y +
+                    (1 - start.pivot[1]) * start.height -
+                    entityHeight,
+            };
+        }
         if (!this.spawnColumn) return { x: 100, y: 100 };
         return {
             x: this.spawnColumn.x,

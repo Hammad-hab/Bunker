@@ -1,6 +1,5 @@
 import { Game } from "phaser";
 import { Preloader } from "./preloader";
-import { MainScene } from "./scenes/MainScene";
 import { StartMenu } from "./scenes/StartMenu";
 import { SplashScene } from "./scenes/SplashScene";
 import { Player } from "./objects/Player";
@@ -27,7 +26,7 @@ const config = {
         default: "arcade",
         arcade: {
             gravity: { y: 0 },
-             debug: true
+             debug: false
         }
     },
     scene: [
