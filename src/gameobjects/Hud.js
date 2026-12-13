@@ -4,7 +4,6 @@ import { COLORS, addText, getBest } from "./ui";
 
 const HP_W = 76;
 const BOSS_W = 120;
-const ARROWS_FOR_LAST = 3; // point at zombies once this few are left
 
 export class Hud {
     constructor(scene, zoom) {
@@ -123,9 +122,7 @@ export class Hud {
             this.bar(g, this.cx - BOSS_W / 2, this.bottom - 15, BOSS_W, 6, boss.health / boss.stats.health, 0xd0342c);
         }
 
-        if (waves.toSpawn === 0 && alive.length <= ARROWS_FOR_LAST) {
-            this.drawArrows(g, alive, cameras.main.worldView);
-        }
+        this.drawArrows(g, alive, cameras.main.worldView);
 
         const wg = this.worldBars.clear();
         for (const e of alive) {
@@ -136,7 +133,7 @@ export class Hud {
 
     // Arrows on the screen edge towards zombies that are out of view
     drawArrows(g, zombies, view) {
-        g.fillStyle(0xff5a4f, 1);
+        g.fillStyle(0xff5a4f, 1).lineStyle(1, 0x000000, 1);
         for (const z of zombies) {
             const { x, y } = z.body.center;
             if (view.contains(x, y)) continue;
@@ -145,7 +142,8 @@ export class Hud {
             const ay = Phaser.Math.Clamp(y - view.top + this.top, this.top + 46, this.bottom - 30);
             const a = Phaser.Math.Angle.Between(view.centerX, view.centerY, x, y);
             const p = (angle, r) => [ax + Math.cos(a + angle) * r, ay + Math.sin(a + angle) * r];
-            g.fillTriangle(...p(0, 7), ...p(2.4, 6), ...p(-2.4, 6));
+            const corners = [...p(0, 9), ...p(2.5, 6), ...p(-2.5, 6)];
+            g.fillTriangle(...corners).strokeTriangle(...corners);
         }
     }
 }
