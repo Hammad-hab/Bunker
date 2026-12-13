@@ -16,12 +16,16 @@ const DEFAULT_TILE_TYPES = {
     decor: "decor",
     background: "background", // no collision, always behind blocks and player
     ignore: "ignore",
+    explosive: "explosive", // no collision, blows up when shot (see explode)
     ladder: "ladder", // no collision, can be climbed (see buildLadders)
     spawn: "spawn", // marks where the player starts (not drawn)
     playerspawn: "spawn",
     player_spawn: "spawn",
     playerstart: "spawn",
 };
+
+const EXPLOSION_RADIUS = 72;
+const CHAIN_DELAY_MS = 120; // before an explosion sets off the explosives next to it
 
 // Slope surface height at the tile's LEFT and RIGHT edge, as a fraction of the tile
 // height measured from the top (0 = top edge, 1 = bottom edge). Keys are LDtk enum
@@ -62,6 +66,7 @@ export class BaseLevel extends Phaser.Scene {
             config.backgroundLayers ?? ["Background"],
         );
         this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
+        this.explosives = []; // { tiles, bounds }, filled by buildExplosives()
         this.ladders = []; // { x, left, right, top, bottom }, filled by buildLadders()
         this.slopes = new Map(); // "col,row" -> { left, right }
         this.slopeBodies = new Set(); // game objects that walk on slopes
@@ -112,6 +117,7 @@ export class BaseLevel extends Phaser.Scene {
     createBackground() {}
     onLevelLoaded() {}
     updateLevel(time, delta) {}
+    onExplosion(x, y, radius) {} // hurt whatever is in range here
 
     get mapCacheKey() {
         return `level-data-${this.levelKey}`;
@@ -136,8 +142,9 @@ export class BaseLevel extends Phaser.Scene {
 
     // Override for custom rules. `tileId` is the index in the tileset grid.
     getTileType(tileId, tilesetInfo, layer) {
-        // the spawn marker works on any layer, including decor and background
-        if (tilesetInfo.typeById.get(tileId) === "spawn") return "spawn";
+        // these work on any layer, including decor and background
+        const tagged = tilesetInfo.typeById.get(tileId);
+        if (tagged === "spawn" || tagged === "explosive") return tagged;
         if (this.backgroundLayers.has(layer.__identifier)) return "background";
         if (this.decorLayers.has(layer.__identifier)) return "decor";
         return tilesetInfo.typeById.get(tileId) ?? "decor";
@@ -193,6 +200,7 @@ export class BaseLevel extends Phaser.Scene {
         this.setupPhysicsWorld();
         this.buildTiles(level);
         this.buildLadders();
+        this.buildExplosives();
         this.collectEntities(level);
         this.computeSpawnColumn();
 
@@ -264,6 +272,7 @@ export class BaseLevel extends Phaser.Scene {
         this.columnTop = new Map();
         this.spawnTile = null;
         this.ladderTiles = new Set(); // "col,row"
+        this.explosiveTiles = [];
 
         // LDtk lists layers top-most first, so draw in reverse
         const layers = [...level.layerInstances].reverse();
@@ -310,6 +319,10 @@ export class BaseLevel extends Phaser.Scene {
                     this.decor.add(
                         decorate(this.add.image(x, y, texKey, frame)),
                     );
+                } else if (type === "explosive") {
+                    const image = decorate(this.add.image(x, y, texKey, frame));
+                    this.decor.add(image);
+                    this.explosiveTiles.push({ image, layer, x, y, src: t.src });
                 } else if (type === "ladder") {
                     this.decor.add(
                         decorate(this.add.image(x, y, texKey, frame)),
@@ -349,6 +362,100 @@ export class BaseLevel extends Phaser.Scene {
                 }
             }
         });
+    }
+
+    // An explosive can be drawn with several tiles. Tiles that are neighbours both on
+    // the map and in the tileset are parts of the same one.
+    buildExplosives() {
+        const left = new Set(this.explosiveTiles);
+        const joined = (a, b) => {
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            return (
+                a.layer === b.layer &&
+                Math.abs(dx) + Math.abs(dy) === a.layer.__gridSize &&
+                b.src[0] - a.src[0] === dx &&
+                b.src[1] - a.src[1] === dy
+            );
+        };
+
+        this.explosives = [];
+        for (const first of left) {
+            left.delete(first);
+            const parts = [first];
+            for (const part of parts) {
+                for (const other of left) {
+                    if (!joined(part, other)) continue;
+                    left.delete(other);
+                    parts.push(other);
+                }
+            }
+
+            const bounds = parts[0].image.getBounds();
+            for (const { image } of parts) Phaser.Geom.Rectangle.Union(bounds, image.getBounds(), bounds);
+            this.explosives.push({ tiles: parts.map((p) => p.image), bounds });
+        }
+    }
+
+    // First explosive a horizontal shot from (x, y) would hit. dir is -1 or 1.
+    explosiveInLine(x, y, dir, range) {
+        const distance = ({ bounds: b }) => Math.max(0, dir > 0 ? b.left - x : x - b.right);
+        return this.explosives
+            .filter(
+                (e) =>
+                    y >= e.bounds.top && y <= e.bounds.bottom &&
+                    (e.bounds.centerX - x) * dir > 0 && distance(e) <= range,
+            )
+            .map((e) => ({ explosive: e, distance: distance(e) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+    }
+
+    explode(explosive) {
+        const index = this.explosives.indexOf(explosive);
+        if (index < 0) return; // already gone
+        this.explosives.splice(index, 1);
+        explosive.tiles.forEach((tile) => tile.destroy());
+
+        const { centerX: x, centerY: y } = explosive.bounds;
+        this.drawExplosion(x, y);
+        this.onExplosion(x, y, EXPLOSION_RADIUS);
+
+        // set off the others nearby
+        this.time.delayedCall(CHAIN_DELAY_MS, () => {
+            this.explosives
+                .filter(({ bounds: b }) => Phaser.Math.Distance.Between(x, y, b.centerX, b.centerY) <= EXPLOSION_RADIUS)
+                .forEach((e) => this.explode(e));
+        });
+    }
+
+    drawExplosion(x, y) {
+        const done = (tween, [target]) => target.destroy();
+        const ring = (color, size, duration) => {
+            const circle = this.add.circle(x, y, size, color).setDepth(20).setScale(0.2);
+            this.tweens.add({ targets: circle, scale: 1, alpha: 0, duration, ease: "Cubic.easeOut", onComplete: done });
+        };
+        ring(0xd0342c, EXPLOSION_RADIUS, 450);
+        ring(0xff9a3c, EXPLOSION_RADIUS * 0.7, 380);
+        ring(0xfff1b8, EXPLOSION_RADIUS * 0.4, 300);
+
+        for (let i = 0; i < 18; i++) {
+            const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+            const reach = Phaser.Math.Between(30, EXPLOSION_RADIUS + 15);
+            const size = Phaser.Math.Between(2, 4);
+            const bit = this.add
+                .rectangle(x, y, size, size, Phaser.Utils.Array.GetRandom([0xffcc4d, 0xff7a3c, 0xd0342c, 0x2a1a2e]))
+                .setDepth(21);
+            this.tweens.add({
+                targets: bit,
+                x: x + Math.cos(angle) * reach,
+                y: y + Math.sin(angle) * reach,
+                alpha: 0,
+                duration: Phaser.Math.Between(350, 700),
+                ease: "Cubic.easeOut",
+                onComplete: done,
+            });
+        }
+        this.cameras.main.shake(250, 0.008);
     }
 
     // Joins ladder tiles stacked on top of each other into climbable ladders

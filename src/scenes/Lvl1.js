@@ -14,6 +14,10 @@ import { Sfx, preloadSfx } from "../gameobjects/Sfx";
 // rounded to a whole number to keep the pixel art sharp, so this is approximate.
 const VIEW_HEIGHT = 256;
 
+// Damage in the middle of an explosion, half as much at its edge
+const BLAST_ZOMBIE = 180;
+const BLAST_PLAYER = 40;
+
 export class Level1 extends BaseLevel {
     constructor() {
         super("Level1", {
@@ -185,6 +189,19 @@ export class Level1 extends BaseLevel {
         // this.sfx.update(delta, this.enemies.children.entries, this.player);
         // this.hud.setText(this.player.getStats());
         // this.parallax.update(delta);
+    }
+
+    onExplosion(x, y, radius) {
+        this.sfx.explosion();
+
+        const hurt = (target, damage) => {
+            const { x: tx, y: ty } = target.body.center;
+            const distance = Phaser.Math.Distance.Between(x, y, tx, ty);
+            if (distance > radius) return;
+            target.takeDamage(Math.round(damage * (1 - distance / radius / 2)), Math.sign(tx - x));
+        };
+        this.enemies.getChildren().filter((e) => !e.isDead).forEach((e) => hurt(e, BLAST_ZOMBIE));
+        hurt(this.player, BLAST_PLAYER);
     }
 
     onEnemyKilled(enemy) {

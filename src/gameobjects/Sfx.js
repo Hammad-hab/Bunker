@@ -55,6 +55,11 @@ export class Sfx {
         // this.scene.sound.play("shotgun", { volume: 1 });
     }
 
+    explosion() {
+        // the shotgun blast slowed down, until there is a real explosion sound
+        this.scene.sound.play("shotgun", { volume: 0.9, rate: 0.5 });
+    }
+
     hurt() {
         this.scene.sound.play("hurt", {
             volume: 0.5,

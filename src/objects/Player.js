@@ -268,15 +268,23 @@ export class Player extends Entity {
         this.scene.sfx.shot();
         this.scene.cameras.main.shake(90, 0.002);
         const target = this.targets(SHOT.range)[0];
-        if (!target) return;
-
-        const dir = Math.sign(target.x - this.x);
         const gunY = this.body.top + 10;
+        const facing = this.flipX ? -1 : 1;
+
+        // whatever is closest takes the hit: a zombie or an explosive
+        const hit = this.scene.explosiveInLine(this.x, gunY, facing, SHOT.range);
+        const explosive = hit && (!target || hit.distance < Math.abs(target.x - this.x)) ? hit.explosive : null;
+        if (!target && !explosive) return;
+
+        const dir = explosive ? facing : Math.sign(target.x - this.x);
+        const endX = explosive ? this.x + dir * hit.distance : target.x;
 
         // walls stop the shot
-        for (let x = this.x; (target.x - x) * dir > 0; x += dir * 8) {
+        for (let x = this.x; (endX - x) * dir > 0; x += dir * 8) {
             if (this.scene.isSolidAt(x, gunY)) return;
         }
+
+        if (explosive) return this.scene.explode(explosive);
 
         target.takeDamage(SHOT.damage * this.damageMult, dir);
 
