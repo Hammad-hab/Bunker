@@ -9,7 +9,7 @@ export class Vignette {
 
             return scene.add
                 .image(width / 2, height / 2, key)
-                .setDisplaySize(width / zoom, height / zoom)
+                .setDisplaySize((width / zoom) * 1.08, (height / zoom) * 1.08) // a bit bigger, the camera shakes
                 .setScrollFactor(0)
                 .setDepth(999)
                 .setAlpha(0);

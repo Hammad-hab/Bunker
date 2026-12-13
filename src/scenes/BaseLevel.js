@@ -24,7 +24,9 @@ const DEFAULT_TILE_TYPES = {
     playerstart: "spawn",
 };
 
-const EXPLOSION_RADIUS = 72;
+// How strong explosives are, unless the level says otherwise. Damage is for the middle
+// of the explosion, half as much at its edge.
+const DEFAULT_BLAST = { radius: 72, zombies: 180, player: 40 };
 const CHAIN_DELAY_MS = 120; // before an explosion sets off the explosives next to it
 
 // Slope surface height at the tile's LEFT and RIGHT edge, as a fraction of the tile
@@ -66,7 +68,7 @@ export class BaseLevel extends Phaser.Scene {
             config.backgroundLayers ?? ["Background"],
         );
         this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
-        this.hasExplosives = config.explosives ?? true; // false: they are just decoration
+        this.blast = { ...DEFAULT_BLAST, ...config.blast };
         this.explosives = []; // { tiles, bounds }, filled by buildExplosives()
         this.ladders = []; // { x, left, right, top, bottom }, filled by buildLadders()
         this.slopes = new Map(); // "col,row" -> { left, right }
@@ -118,7 +120,7 @@ export class BaseLevel extends Phaser.Scene {
     createBackground() {}
     onLevelLoaded() {}
     updateLevel(time, delta) {}
-    onExplosion(x, y, radius) {} // hurt whatever is in range here
+    onExplosion(x, y, blast) {} // hurt whatever is in range here
 
     get mapCacheKey() {
         return `level-data-${this.levelKey}`;
@@ -145,8 +147,7 @@ export class BaseLevel extends Phaser.Scene {
     getTileType(tileId, tilesetInfo, layer) {
         // these work on any layer, including decor and background
         const tagged = tilesetInfo.typeById.get(tileId);
-        if (tagged === "spawn") return tagged;
-        if (tagged === "explosive") return this.hasExplosives ? tagged : "decor";
+        if (tagged === "spawn" || tagged === "explosive") return tagged;
         if (this.backgroundLayers.has(layer.__identifier)) return "background";
         if (this.decorLayers.has(layer.__identifier)) return "decor";
         return tilesetInfo.typeById.get(tileId) ?? "decor";
@@ -416,30 +417,32 @@ export class BaseLevel extends Phaser.Scene {
         explosive.tiles.forEach((tile) => tile.destroy());
 
         const { centerX: x, centerY: y } = explosive.bounds;
+        const { radius } = this.blast;
         this.drawExplosion(x, y);
-        this.onExplosion(x, y, EXPLOSION_RADIUS);
+        this.onExplosion(x, y, this.blast);
 
         // set off the others nearby
         this.time.delayedCall(CHAIN_DELAY_MS, () => {
             this.explosives
-                .filter(({ bounds: b }) => Phaser.Math.Distance.Between(x, y, b.centerX, b.centerY) <= EXPLOSION_RADIUS)
+                .filter(({ bounds: b }) => Phaser.Math.Distance.Between(x, y, b.centerX, b.centerY) <= radius)
                 .forEach((e) => this.explode(e));
         });
     }
 
     drawExplosion(x, y) {
+        const { radius } = this.blast;
         const done = (tween, [target]) => target.destroy();
         const ring = (color, size, duration) => {
             const circle = this.add.circle(x, y, size, color).setDepth(20).setScale(0.2);
             this.tweens.add({ targets: circle, scale: 1, alpha: 0, duration, ease: "Cubic.easeOut", onComplete: done });
         };
-        ring(0xd0342c, EXPLOSION_RADIUS, 450);
-        ring(0xff9a3c, EXPLOSION_RADIUS * 0.7, 380);
-        ring(0xfff1b8, EXPLOSION_RADIUS * 0.4, 300);
+        ring(0xd0342c, radius, 450);
+        ring(0xff9a3c, radius * 0.7, 380);
+        ring(0xfff1b8, radius * 0.4, 300);
 
         for (let i = 0; i < 18; i++) {
             const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
-            const reach = Phaser.Math.Between(30, EXPLOSION_RADIUS + 15);
+            const reach = Phaser.Math.Between(radius * 0.4, radius + 15);
             const size = Phaser.Math.Between(2, 4);
             const bit = this.add
                 .rectangle(x, y, size, size, Phaser.Utils.Array.GetRandom([0xffcc4d, 0xff7a3c, 0xd0342c, 0x2a1a2e]))
