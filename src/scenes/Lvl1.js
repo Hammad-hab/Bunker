@@ -9,7 +9,7 @@ import { Door, preloadDoor } from "../objects/Door";
 import { WaveSpawner } from "../objects/WaveSpawner";
 import { SlotMachine } from "../gameobjects/SlotMachine";
 import { Vignette } from "../gameobjects/Vignette";
-import { Hud } from "../gameobjects/Hud";
+import { CombatOverlay } from "../gameobjects/CombatOverlay";
 import { Sfx, preloadSfx } from "../gameobjects/Sfx";
 
 // How much of the level is visible, in world pixels from top to bottom. The zoom is
@@ -168,7 +168,7 @@ export class Level1 extends BaseLevel {
         this.sfx.playMusic(this.isArena ? "boss" : "normal");
         this.slots = new SlotMachine(this, zoom);
 
-        this.hud = new Hud(this, zoom);
+        this.hud = new CombatOverlay(this, zoom);
 
         this.cursors = this.input.keyboard.createCursorKeys();
         this.keys = this.input.keyboard.addKeys("A,D,W,S,SPACE,E,Q,R");
