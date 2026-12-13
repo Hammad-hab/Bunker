@@ -75,6 +75,7 @@ export class Player extends Entity {
         this.lastGrounded = -1000;
         this.lastJumpPressed = -1000;
         this.busy = false;
+        this.click = null; // mouse click waiting to be handled, see onClick()
         this.ammo = MAG_SIZE;
         this.reserve = START_RESERVE;
         this.damageMult = 1;
@@ -185,14 +186,24 @@ export class Player extends Entity {
         // return this.body.blocked.down;
     }
 
+    // Right click shoots, left click is melee. Both turn the player towards the cursor.
+    onClick(pointer) {
+        const button = pointer.rightButtonDown() ? 'right' : pointer.leftButtonDown() ? 'left' : null;
+        if (button) this.click = { button, x: pointer.worldX };
+    }
+
     handleActions(){
         const { E, Q, R } = this.scene.keys;
         const { JustDown } = Phaser.Input.Keyboard;
-        const fire = JustDown(E);
-        const hit = JustDown(Q);
+        const click = this.click;
+        this.click = null;
+
+        const fire = JustDown(E) || click?.button === 'right';
+        const hit = JustDown(Q) || click?.button === 'left';
         const reload = JustDown(R);
 
         if (this.busy) return;
+        if (click) this.setFlipX(click.x < this.x);
 
         if (hit) this.act('melee');
         else if (fire && this.ammo > 0) {

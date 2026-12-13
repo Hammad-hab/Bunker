@@ -143,6 +143,11 @@ export class Level1 extends BaseLevel {
         this.cursors = this.input.keyboard.createCursorKeys();
         this.keys = this.input.keyboard.addKeys("A,D,W,SPACE,E,Q,R");
 
+        this.input.mouse.disableContextMenu(); // right click is the gun
+        this.input.on("pointerdown", (pointer) => {
+            if (!this.slots.isOpen) this.player.onClick(pointer);
+        });
+
         // this.input.keyboard.on("keydown-SPACE", () => this.player.jump());
         // this.keys = this.input.keyboard.addKeys("LEFT,RIGHT,UP");
     }
