@@ -45,21 +45,6 @@ export class Zombie4 extends Enemy {
     }
 }
 
-// Shows up every few waves. Can't be stunned or pushed around.
-export class Boss extends Enemy {
-    constructor(scene, x, y, level = 1) {
-        super(scene, x, y, {
-            type: "zombie4",
-            stats: {
-                health: 360 + level * 120, walkSpeed: 34, damage: 20,
-                scale: 0.65, attackRange: 26, stunMs: 0,
-            },
-        });
-        this.isBoss = true;
-        this.setTint(0xff9a6b);
-    }
-}
-
 export const ZOMBIE_TYPES = [Zombie1, Zombie2, Zombie3, Zombie4];
 // export const WEREWOLF_TYPES = [Werewolf];
 

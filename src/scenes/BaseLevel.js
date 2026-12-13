@@ -66,6 +66,7 @@ export class BaseLevel extends Phaser.Scene {
             config.backgroundLayers ?? ["Background"],
         );
         this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
+        this.hasExplosives = config.explosives ?? true; // false: they are just decoration
         this.explosives = []; // { tiles, bounds }, filled by buildExplosives()
         this.ladders = []; // { x, left, right, top, bottom }, filled by buildLadders()
         this.slopes = new Map(); // "col,row" -> { left, right }
@@ -124,7 +125,7 @@ export class BaseLevel extends Phaser.Scene {
     }
 
     tilesetKey(uid) {
-        return `tileset-${uid}`;
+        return `tileset-${this.levelKey}-${uid}`; // every map numbers its tilesets from 1
     }
 
     // Returns a frame name for the tile's source rect, creating it on first use.
@@ -144,7 +145,8 @@ export class BaseLevel extends Phaser.Scene {
     getTileType(tileId, tilesetInfo, layer) {
         // these work on any layer, including decor and background
         const tagged = tilesetInfo.typeById.get(tileId);
-        if (tagged === "spawn" || tagged === "explosive") return tagged;
+        if (tagged === "spawn") return tagged;
+        if (tagged === "explosive") return this.hasExplosives ? tagged : "decor";
         if (this.backgroundLayers.has(layer.__identifier)) return "background";
         if (this.decorLayers.has(layer.__identifier)) return "decor";
         return tilesetInfo.typeById.get(tileId) ?? "decor";
@@ -178,14 +180,12 @@ export class BaseLevel extends Phaser.Scene {
         this.level = level;
         this.tilesetInfo = this.buildTilesetInfo(project);
 
-        // World tile size comes from the first non-decor tile layer, so a
-        // finer-grid decoration layer (e.g. 16px trees) doesn't change physics scale.
-        const firstTileLayer = level.layerInstances.find(
-            (l) =>
-                l.__tilesetDefUid != null &&
-                !this.decorLayers.has(l.__identifier) &&
-                !this.backgroundLayers.has(l.__identifier),
-        );
+        // World tile size comes from the first layer with solid tiles, so a finer-grid
+        // layer (e.g. 16px trees or crates) doesn't change physics scale.
+        const firstTileLayer = level.layerInstances.find((l) => {
+            const info = this.tilesetInfo.get(l.__tilesetDefUid);
+            return info && this.layerTiles(l).some((t) => this.getTileType(t.t, info, l) === "solid");
+        });
         const grid = firstTileLayer?.__gridSize ?? project.defaultGridSize;
         this.tileW = grid;
         this.tileH = grid;
@@ -271,7 +271,7 @@ export class BaseLevel extends Phaser.Scene {
     buildTiles(level) {
         this.columnTop = new Map();
         this.spawnTile = null;
-        this.ladderTiles = new Set(); // "col,row"
+        this.ladderTiles = []; // { x, y, size }, y is the top
         this.explosiveTiles = [];
 
         // LDtk lists layers top-most first, so draw in reverse
@@ -327,9 +327,8 @@ export class BaseLevel extends Phaser.Scene {
                     this.decor.add(
                         decorate(this.add.image(x, y, texKey, frame)),
                     );
-                    this.ladderTiles.add(
-                        `${Math.floor(x / this.tileW)},${Math.floor(y / this.tileH) - 1}`,
-                    );
+                    const size = layer.__gridSize;
+                    this.ladderTiles.push({ x, y: y - size, size });
                 } else if (type === "slope") {
                     // Drawn like decor; collision is handled in resolveSlopes()
                     this.decor.add(
@@ -458,45 +457,66 @@ export class BaseLevel extends Phaser.Scene {
         this.cameras.main.shake(250, 0.008);
     }
 
-    // Joins ladder tiles stacked on top of each other into climbable ladders
+    // Joins neighbouring ladder tiles into climbable ladders. Works for any tile size.
     buildLadders() {
-        const g = this.tileH;
-        const solid = new Set(
-            this.solids.getChildren().map((t) => `${Math.floor(t.body.x / g)},${Math.floor(t.body.y / g)}`),
-        );
+        const { tileH } = this;
+        const solids = this.solids.getChildren().map((tile) => tile.body);
+        const left = new Set(this.ladderTiles);
 
         this.ladders = [];
-        for (const key of this.ladderTiles) {
-            const [col, row] = key.split(",").map(Number);
-            if (this.ladderTiles.has(`${col},${row - 1}`)) continue; // not the top tile
+        for (const first of left) {
+            left.delete(first);
+            const parts = [first];
+            for (const a of parts) {
+                for (const b of left) {
+                    if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== a.size) continue;
+                    left.delete(b);
+                    parts.push(b);
+                }
+            }
 
-            let end = row;
-            while (this.ladderTiles.has(`${col},${end}`)) end++;
+            const x1 = Math.min(...parts.map((t) => t.x));
+            const x2 = Math.max(...parts.map((t) => t.x + t.size));
+            const y1 = Math.min(...parts.map((t) => t.y));
+            const y2 = Math.max(...parts.map((t) => t.y + t.size));
+            const over = solids.filter((b) => b.right > x1 && b.x < x2);
+            const beside = solids.filter((b) => b.right >= x1 && b.x <= x2 && b.y >= y1 && b.y < y2);
 
             // The handles stick out above the floor the ladder leads to, so you get off
             // at the highest floor next to it and not at the top of the drawing.
-            let top = row;
-            while (top < end - 1 && ![-1, 0, 1].some((side) => solid.has(`${col + side},${top}`))) top++;
-            if (top === end - 1) top = row;
-
-            const left = col * g;
+            const top = Math.min(
+                ...over.filter((b) => b.y <= y1 && b.bottom > y1).map((b) => b.y),
+                ...beside.filter((b) => b.y < y2 - tileH).map((b) => b.y),
+            );
             this.ladders.push({
-                x: left + g * 0.375, // the rungs are left of the tile's middle
-                left,
-                right: left + g,
-                top: top * g,
-                bottom: end * g,
+                x: x1 + (x2 - x1) * 0.375, // the rungs are left of the drawing's middle
+                left: x1,
+                right: x2,
+                top: Number.isFinite(top) ? top : y1,
+                bottom: y2,
+                // nothing to stand on below: the player holds on to the last rung
+                hangs: !over.some((b) => b.y >= y2 - 4 && b.y <= y2 + 4),
             });
 
             // Something to stand on at the top. Open from below, so you can climb through.
-            if (!solid.has(`${col},${top}`)) {
-                const floor = this.add.zone(left + g / 2, top * g + 4, g, 8);
+            const ladder = this.ladders.at(-1);
+            if (!over.some((b) => b.y === ladder.top)) {
+                const floor = this.add.zone((x1 + x2) / 2, ladder.top + 4, x2 - x1, 8);
                 this.ladderTops.add(floor);
                 floor.body.checkCollision.down = false;
                 floor.body.checkCollision.left = false;
                 floor.body.checkCollision.right = false;
             }
         }
+    }
+
+    // Puts an extra explosive in the level, standing on (x, feetY)
+    addExplosive(x, feetY, texture) {
+        const image = this.add.image(x, feetY, texture).setOrigin(0.5, 1).setDepth(1);
+        this.decor.add(image);
+        const explosive = { tiles: [image], bounds: image.getBounds() };
+        this.explosives.push(explosive);
+        return explosive;
     }
 
     // The ladder a body's centre is on, if any. Feet may be on its top or bottom edge.

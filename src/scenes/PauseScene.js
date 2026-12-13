@@ -7,7 +7,7 @@ export class PauseScene extends Phaser.Scene {
         super("PauseScene");
     }
 
-    create() {
+    create({ level }) {
         const { width, height } = this.scale;
 
         this.add.rectangle(width / 2, height / 2, width, height, 0x0b0710, 0.75);
@@ -15,20 +15,21 @@ export class PauseScene extends Phaser.Scene {
         menu.addText(0, -130, "Paused", 56);
 
         const resume = () => {
-            this.scene.get("Level1").input.keyboard.resetKeys(); // forget keys held when pausing
+            this.scene.get(level).input.keyboard.resetKeys(); // forget keys held when pausing
             this.sound.resumeAll();
-            this.scene.resume("Level1");
+            this.scene.resume(level);
             this.scene.stop();
         };
 
         menu.addButton(-40, "Resume", resume);
         menu.addButton(30, "Restart", () => {
             this.sound.stopAll();
-            this.scene.start("Level1");
+            this.scene.stop(level);
+            this.scene.start("Level1", { run: null });
         });
         menu.addButton(100, "Main menu", () => {
             this.sound.stopAll();
-            this.scene.stop("Level1");
+            this.scene.stop(level);
             this.scene.start("StartMenu");
         });
 

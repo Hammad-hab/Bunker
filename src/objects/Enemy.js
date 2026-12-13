@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { Entity } from "./Entity";
 
+const LEAP_SPEED = 90; // sideways, when jumping over a hole
+
 class Enemy extends Entity {
     constructor(scene, x, y, config) {
         const idle = `${config.type}-idle`;
@@ -162,6 +164,42 @@ class Enemy extends Entity {
         return Math.abs(dx) < 4 ? 0 : Math.sign(dx);
     }
 
+    // True if walking on would mean falling off the map
+    pitAhead(dir) {
+        const { mapH } = this.scene;
+        const feet = this.body.bottom;
+        const x = dir > 0 ? this.body.right + 3 : this.body.left - 3;
+        return !this.floorIn(x - 1, feet, 2, mapH - feet);
+    }
+
+    floorIn(x, y, width, height) {
+        const { solids, physics } = this.scene;
+        return physics.overlapRect(x, y, width, height, false, true).some((b) => solids.contains(b.gameObject));
+    }
+
+    // At the edge of a hole: jump over it if it's narrow enough, otherwise wait there.
+    // Returns true if that took care of this frame's movement.
+    avoidPit(dir) {
+        if (!this.body.blocked.down) {
+            if (!this.leaping) return false;
+            this.setVelocityX(this.leaping * LEAP_SPEED);
+            return true;
+        }
+        this.leaping = 0;
+        if (!dir || !this.pitAhead(dir)) return false;
+
+        const edge = dir > 0 ? this.body.right : this.body.left;
+        const near = dir > 0 ? edge + 8 : edge - 8 - 40;
+        if (this.floorIn(near, this.body.bottom - 4, 40, this.scene.tileH * 3)) {
+            this.leaping = dir;
+            this.setVelocity(dir * LEAP_SPEED, -this.stats.jumpPower * this.scene.tileH * 0.8);
+        } else {
+            this.setVelocityX(0);
+            this.setAnim("idle");
+        }
+        return true;
+    }
+
     update(player) {
         if (this.isDead || this.scene.time.now < this.stunnedUntil) return;
 
@@ -182,6 +220,8 @@ class Enemy extends Entity {
             this.setAnim("attack");
             return;
         }
+
+        if (this.scene.avoidPits && this.avoidPit(dir)) return;
 
         if (this.canJump(dir)) {
             this.setVelocityY(-this.stats.jumpPower * this.scene.tileH);

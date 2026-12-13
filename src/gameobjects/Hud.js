@@ -1,5 +1,4 @@
 import Phaser from "phaser";
-import { MAG_SIZE } from "../objects/Player";
 import { COLORS, addText, getBest } from "./ui";
 
 const HP_W = 76;
@@ -24,7 +23,7 @@ export class Hud {
         const x = this.left + 6;
         const y = this.top + 6;
         this.hp = this.text(x + HP_W / 2, y + 5.2, 7).setOrigin(0.5);
-        this.ammo = this.text(x + MAG_SIZE * 5 + 3, y + 11, 8);
+        this.ammo = this.text(x, y + 11, 8);
         this.buffs = this.text(x, y + 23, 6, COLORS.gold);
         this.remaining = this.text(this.cx, this.top + 21, 7, COLORS.dim).setOrigin(0.5, 0);
         this.kills = this.text(this.right - 6, y, 8).setOrigin(1, 0);
@@ -33,7 +32,7 @@ export class Hud {
 
         const best = getBest();
         this.best.setText(best.wave ? `Best: wave ${best.wave}` : "");
-        this.baseSpeed = scene.player.moveSpeed;
+        this.baseSpeed = scene.moveSpeed;
     }
 
     text(x, y, size, color = COLORS.text) {
@@ -99,7 +98,9 @@ export class Hud {
         this.bar(g, x, y, HP_W, 9, hp, hp > 0.3 ? 0xb3322b : 0xff5a4f);
         this.hp.setText(`${player.health}/${player.maxHealth}`);
 
-        for (let i = 0; i < MAG_SIZE; i++) {
+        const { mag } = player.gun;
+        this.ammo.x = x + mag * 5 + 3;
+        for (let i = 0; i < mag; i++) {
             g.fillStyle(0x000000, 0.75).fillRect(x + i * 5 - 1, y + 12, 5, 9);
             g.fillStyle(i < player.ammo ? 0xffcc4d : 0x4a4347, 1).fillRect(x + i * 5, y + 13, 3, 7);
         }
@@ -109,20 +110,23 @@ export class Hud {
 
         const dmg = Math.round((player.damageMult - 1) * 100);
         const spd = Math.round((player.moveSpeed / this.baseSpeed - 1) * 100);
-        this.buffs.setText([dmg && `Damage +${dmg}%`, spd && `Speed +${spd}%`].filter(Boolean).join("\n"));
+        this.buffs.setText([player.gunName === "pistol" && "Pistol", dmg && `Damage +${dmg}%`, spd && `Speed +${spd}%`].filter(Boolean).join("\n"));
 
         const left = waves.toSpawn + alive.length;
-        this.remaining.setText(waves.wave && left ? `${left} left${waves.cursed ? " - cursed" : ""}` : "");
+        this.remaining.setText(left ? `${left} left${waves.cursed ? " - cursed" : ""}` : "");
         this.recolor(this.remaining, waves.cursed ? COLORS.purple : COLORS.dim);
         this.kills.setText(`Kills ${kills}`);
 
         const boss = alive.find((e) => e.isBoss);
-        this.bossName.setText(boss ? "The Pit Boss" : "");
+        this.bossName.setText(boss ? boss.name : "");
         if (boss) {
             this.bar(g, this.cx - BOSS_W / 2, this.bottom - 15, BOSS_W, 6, boss.health / boss.stats.health, 0xd0342c);
         }
 
-        this.drawArrows(g, alive, cameras.main.worldView);
+        const view = cameras.main.worldView;
+        for (const z of alive) this.drawArrow(g, z.body.center, view, 0xff5a4f);
+        const { door } = this.scene;
+        if (door) this.drawArrow(g, { x: door.x, y: door.y - 30 }, view, 0xffcc4d);
 
         const wg = this.worldBars.clear();
         for (const e of alive) {
@@ -131,19 +135,16 @@ export class Hud {
         }
     }
 
-    // Arrows on the screen edge towards zombies that are out of view
-    drawArrows(g, zombies, view) {
-        g.fillStyle(0xff5a4f, 1).lineStyle(1, 0x000000, 1);
-        for (const z of zombies) {
-            const { x, y } = z.body.center;
-            if (view.contains(x, y)) continue;
+    // Arrow on the screen edge towards something that is out of view
+    drawArrow(g, { x, y }, view, color) {
+        if (view.contains(x, y)) return;
 
-            const ax = Phaser.Math.Clamp(x - view.left + this.left, this.left + 10, this.right - 10);
-            const ay = Phaser.Math.Clamp(y - view.top + this.top, this.top + 46, this.bottom - 30);
-            const a = Phaser.Math.Angle.Between(view.centerX, view.centerY, x, y);
-            const p = (angle, r) => [ax + Math.cos(a + angle) * r, ay + Math.sin(a + angle) * r];
-            const corners = [...p(0, 9), ...p(2.5, 6), ...p(-2.5, 6)];
-            g.fillTriangle(...corners).strokeTriangle(...corners);
-        }
+        const ax = Phaser.Math.Clamp(x - view.left + this.left, this.left + 10, this.right - 10);
+        const ay = Phaser.Math.Clamp(y - view.top + this.top, this.top + 46, this.bottom - 30);
+        const a = Phaser.Math.Angle.Between(view.centerX, view.centerY, x, y);
+        const p = (angle, r) => [ax + Math.cos(a + angle) * r, ay + Math.sin(a + angle) * r];
+        const corners = [...p(0, 9), ...p(2.5, 6), ...p(-2.5, 6)];
+        g.fillStyle(color, 1).lineStyle(1, 0x000000, 1);
+        g.fillTriangle(...corners).strokeTriangle(...corners);
     }
 }

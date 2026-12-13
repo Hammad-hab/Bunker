@@ -24,21 +24,38 @@ const PRIZES = {
         apply: (p, n) => (p.moveSpeed *= 1 + n / 100) },
     VIT: { amount: 10, label: (n) => `+${n} max HP`,
         apply: (p, n) => { p.maxHealth += n; p.health += n; } },
-};
 
-const NAMES = Object.keys(PRIZES);
+    // Only on the reels when `when` says so. weight: how many times it's on each reel.
+    EXPLOSIVE: { amount: 3, label: (n) => `${n} explosives`, weight: 2,
+        when: (scene) => scene.isArena,
+        apply: (p, n) => p.scene.dropExplosives(n) },
+    // Needs all three, and only HP bets after the first boss can roll it
+    PISTOL: { amount: 1, label: () => "You got the pistol", single: true,
+        when: (scene, bet) => bet.curse && scene.run.bosses > 0 && scene.player.gunName !== "pistol",
+        apply: (p) => p.equip("pistol") },
+};
+const PISTOL_CHANCE = 0.08; // forced triples, on top of the very rare natural ones
+
+const NAMES = Object.keys(PRIZES).filter((name) => !PRIZES[name].when); // always on the reels
 const NO_MATCH_AMMO = 12;
 
 // Three fair reels only match 1 time in 25, so some rolls are forced to be a triple.
 // With the natural ones on top, about 18% of rolls are jackpots.
 const JACKPOT_CHANCE = 0.15;
 
-const rollReels = (forceJackpot) => {
-    if (forceJackpot || Math.random() < JACKPOT_CHANCE) {
-        const name = Phaser.Utils.Array.GetRandom(NAMES);
-        return REEL_X.map(() => name);
-    }
-    return REEL_X.map(() => Phaser.Utils.Array.GetRandom(NAMES));
+// What can come up with this bet
+const reelNames = (scene, bet) =>
+    Object.entries(PRIZES)
+        .filter(([, prize]) => !prize.when || prize.when(scene, bet))
+        .flatMap(([name, { weight = 1 }]) => Array(weight).fill(name));
+
+const rollReels = (names, forceJackpot) => {
+    const { GetRandom } = Phaser.Utils.Array;
+    const triple = (name) => REEL_X.map(() => name);
+
+    if (names.includes("PISTOL") && !forceJackpot && Math.random() < PISTOL_CHANCE) return triple("PISTOL");
+    if (forceJackpot || Math.random() < JACKPOT_CHANCE) return triple(GetRandom(names.filter((n) => n !== "PISTOL")));
+    return REEL_X.map(() => GetRandom(names));
 };
 
 // What the player can put on the table. The safe roll never costs anything.
@@ -54,7 +71,7 @@ const BETS = [
 ];
 
 const REEL_X = [-21, 0.5, 21.5];
-const REEL_Y = 10;
+const REEL_Y = 4;
 const ICON_SIZE = 16;
 const STOP_AT = [900, 1400, 1900];
 const FLIP_MS = 1200;
@@ -148,9 +165,10 @@ export class SlotMachine {
         }
         const bet = BETS[this.bet];
         const ok = bet.can(this.scene.player);
+        const pistol = reelNames(this.scene, bet).includes("PISTOL");
         this.say(
             `< ${bet.label} >`,
-            ok ? `${bet.info}\nA/D: change bet   E: roll` : "You can't afford this\nA/D: change bet",
+            ok ? `${pistol ? "x2 or curse, 3 pistols = new gun" : bet.info}\nA/D: change bet   E: roll` : "You can't afford this\nA/D: change bet",
             ok ? COLORS.gold : COLORS.red,
         );
     }
@@ -172,7 +190,9 @@ export class SlotMachine {
         if (!this.pressed("E") || !bet.can(this.scene.player)) return;
 
         bet.pay(this.scene.player);
-        this.reelNames = rollReels(this.bounty);
+        // a crate jackpot would be wasted once the boss is dead
+        this.names = this.bounty ? NAMES : reelNames(this.scene, bet);
+        this.reelNames = rollReels(this.names, this.bounty);
         this.bounty = false;
         this.state = "spinning";
         this.time = 0;
@@ -195,7 +215,7 @@ export class SlotMachine {
 
         this.reels.forEach((reel, i) => {
             if (this.time >= STOP_AT[i]) this.setReel(reel, this.reelNames[i]);
-            else if (change) this.setReel(reel, Phaser.Utils.Array.GetRandom(NAMES));
+            else if (change) this.setReel(reel, Phaser.Utils.Array.GetRandom(this.names));
         });
 
         const stopped = STOP_AT.filter((t) => this.time >= t).length;
@@ -213,7 +233,13 @@ export class SlotMachine {
         const count = (name) => this.reelNames.filter((r) => r === name).length;
         const name = this.reelNames.find((r) => count(r) >= 2);
 
-        if (name) {
+        if (name && PRIZES[name].single) {
+            if (count(name) < 3) return this.finish("So close!", "The pistol needs all three", COLORS.gold);
+            this.prize = PRIZES[name];
+            this.amount = this.prize.amount;
+            sfx.prize();
+            this.payOut("JACKPOT! ");
+        } else if (name) {
             const jackpot = count(name) === 3;
             this.prize = PRIZES[name];
             this.amount = Math.round(this.prize.amount * bet.mult * (jackpot ? 3 : 1));

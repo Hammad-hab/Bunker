@@ -83,7 +83,7 @@ export class StartMenu extends Phaser.Scene {
         menu.addText(0, -115, 'Survive. Gamble. Repeat.', 22, COLORS.red).setShadow(0, 2, '#000000', 0, true, true);
 
         //start button
-        const start = () => this.scene.start('Level1');//replace with levelname variable or something if we're doing levels
+        const start = () => this.scene.start('Level1', { run: null });//replace with levelname variable or something if we're doing levels
         menu.addButton(-45, 'Start Game (Enter)', start);
         this.input.keyboard.once('keydown-ENTER', start);
 
@@ -96,13 +96,14 @@ export class StartMenu extends Phaser.Scene {
             ['W / Space', 'Jump'],
             ['W / S', 'Climb ladders'],
             ['Right click / E', 'Shoot'],
+            ['E at a door', 'Go through'],
             ['Left click / Q', 'Melee'],
             ['R', 'Reload'],
             ['Esc / P', 'Pause'],
         ];
-        menu.add(this.add.rectangle(0, 139, 420, 198, 0x000000, 0.55).setStrokeStyle(2, 0x5a1714));
+        menu.add(this.add.rectangle(0, 145, 420, 210, 0x000000, 0.55).setStrokeStyle(2, 0x5a1714));
         controls.forEach(([key, action], i) => {
-            const rowY = 61 + i * 26;
+            const rowY = 57 + i * 25;
             menu.addText(-190, rowY, key, 18, COLORS.gold).setOrigin(0, .5);
             menu.addText(190, rowY, action, 18).setOrigin(1, .5);
         });

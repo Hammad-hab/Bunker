@@ -49,8 +49,9 @@ export class Sfx {
         // }
     }
 
-    shot() {
-        this.scene.sound.play("shotgun", { volume: 0.5 });
+    shot(gun) {
+        // the pistol is the same blast, higher and shorter
+        this.scene.sound.play("shotgun", gun === "pistol" ? { volume: 0.35, rate: 1.7 } : { volume: 0.5 });
 
         // this.scene.sound.play("shotgun", { volume: 1 });
     }
@@ -58,6 +59,14 @@ export class Sfx {
     explosion() {
         // the shotgun blast slowed down, until there is a real explosion sound
         this.scene.sound.play("shotgun", { volume: 0.9, rate: 0.5 });
+    }
+
+    roar() {
+        this.scene.sound.play("scream", { volume: 0.5, rate: 0.5 });
+    }
+
+    rumble() {
+        this.scene.sound.play("shotgun", { volume: 0.5, rate: 0.25 });
     }
 
     hurt() {

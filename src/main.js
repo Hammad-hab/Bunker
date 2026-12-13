@@ -4,6 +4,7 @@ import { StartMenu } from "./scenes/StartMenu";
 import { SplashScene } from "./scenes/SplashScene";
 import { Player } from "./objects/Player";
 import { Level1 } from "./scenes/Lvl1";
+import { Arena } from "./scenes/Arena";
 import { PauseScene } from "./scenes/PauseScene";
 import { GameOverScene } from "./scenes/GameOverScene";
 
@@ -35,6 +36,7 @@ const config = {
         Preloader,
         StartMenu,
         Level1,
+        Arena,
         PauseScene,
         GameOverScene,
         // SplashScene,

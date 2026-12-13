@@ -13,6 +13,14 @@ const ANIMS = {
     reload: ['Recharge', 12, 10, 0, 60],
     hurt: ['Hurt', 2, 8, 0, 58],
     dead: ['Dead', 4, 6, 0, 63],
+
+    // with the pistol. Running, jumping and dying show no gun, so they are shared.
+    'pistol-idle': ['Pistol_Idle', 1, 1, -1, 63],
+    'pistol-walk': ['Pistol_Walk', 8, 10, -1, 63],
+    'pistol-shot': ['Pistol_Shot', 5, 18, 0, 59],
+    'pistol-melee': ['Pistol_Melee', 4, 12, 0, 59],
+    'pistol-reload': ['Pistol_Reload', 6, 9, 0, 63],
+    'pistol-hurt': ['Pistol_Idle', 1, 8, 0, 63],
 };
 
 // const MAX_HEALTH = 120;
@@ -23,12 +31,18 @@ const ANIMS = {
 
 const MAX_HEALTH = 100;
 const INVULNERABLE_MS = 1000;
-export const MAG_SIZE = 6;
 const START_RESERVE = 36;
 
 const CLIMB_SPEED = 70;
 
-const SHOT = { damage: 60, range: 200, frame: 3 };
+// frame: the one of the shot animation where the bullet leaves
+export const GUNS = {
+    shotgun: { damage: 60, range: 200, mag: 6, frame: 3, prefix: "" },
+    pistol: { damage: 75, range: 240, mag: 10, frame: 1, prefix: "pistol-" }, // Ruletka prize, more than twice as fast
+};
+// What the player keeps when going through a door
+const CARRIED = ["gunName", "ammo", "reserve", "damageMult", "maxHealth", "health", "moveSpeed"];
+
 const MELEE = { damage: 50, range: 30, frame: 2 };
 
 // const SHOT = { damage: 100, range: 300, frame: 5 };
@@ -79,12 +93,15 @@ export class Player extends Entity {
         this.busy = false;
         this.ladder = null; // set while climbing
         this.click = null; // mouse click waiting to be handled, see onClick()
-        this.ammo = MAG_SIZE;
+        this.gunName = "shotgun";
+        this.ammo = this.gun.mag;
         this.reserve = START_RESERVE;
         this.damageMult = 1;
         this.maxHealth = MAX_HEALTH;
         this.health = MAX_HEALTH;
         this.isDead = false;
+        this.baseDepth = scene.isArena ? 6 : 0; // in front of the bosses
+        this.setDepth(this.baseDepth);
         this.hurtAt = -INVULNERABLE_MS;
 
         this.setScale(0.5);
@@ -96,8 +113,8 @@ export class Player extends Entity {
         this.on('animationstart', () => this.alignFrame());
 
         this.on('animationupdate', (anim, frame) => {
-            if (anim.key === 'raider-shot' && frame.textureFrame === SHOT.frame) this.shoot();
-            if (anim.key === 'raider-melee' && frame.textureFrame === MELEE.frame) this.melee();
+            if (anim.key === this.animKey('shot') && frame.textureFrame === this.gun.frame) this.shoot();
+            if (anim.key === this.animKey('melee') && frame.textureFrame === MELEE.frame) this.melee();
 
             // if (anim.key === 'raider-shot') this.shoot();
             // shot animation has 12 frames...
@@ -106,11 +123,37 @@ export class Player extends Entity {
         this.play('raider-idle');
     }
 
+    get gun() {
+        return GUNS[this.gunName];
+    }
+
+    // Animations that show a gun have a version for each one
+    animKey(name) {
+        const own = this.gun.prefix + name;
+        return `raider-${own in ANIMS ? own : name}`;
+    }
+
+    equip(gunName) {
+        this.gunName = gunName;
+        this.ammo = this.gun.mag;
+        this.play(this.animKey('idle'));
+    }
+
+    save() {
+        return Object.fromEntries(CARRIED.map((key) => [key, this[key]]));
+    }
+
+    load(saved) {
+        Object.assign(this, saved);
+        this.play(this.animKey('idle'));
+    }
+
     update(cursors, time){
         if (this.isDead) return;
         super.update(cursors, time);
 
         if (this.body.top > this.scene.mapH) {
+            if (this.scene.onPlayerFell()) return;
             this.die();
             this.body.enable = false;
             return;
@@ -128,7 +171,7 @@ export class Player extends Entity {
     freeze() {
         this.setVelocityX(0);
         if (this.ladder) this.setVelocityY(0);
-        if (!this.busy) this.anims.play('raider-idle', true);
+        if (!this.busy) this.anims.play(this.animKey('idle'), true);
         this.alignFrame();
 
         // this.setVelocity(0, 0);
@@ -186,7 +229,7 @@ export class Player extends Entity {
     }
 
     get isReloading() {
-        return this.busy && this.anims.currentAnim?.key === 'raider-reload';
+        return this.busy && this.anims.currentAnim?.key === this.animKey('reload');
     }
 
     get grounded() {
@@ -218,9 +261,9 @@ export class Player extends Entity {
         else if (fire && this.ammo > 0) {
             this.ammo--;
             this.act('shot');
-        } else if (this.reserve > 0 && ((reload && this.ammo < MAG_SIZE) || fire)) {
+        } else if (this.reserve > 0 && ((reload && this.ammo < this.gun.mag) || fire)) {
             this.act('reload', () => {
-                const rounds = Math.min(MAG_SIZE - this.ammo, this.reserve);
+                const rounds = Math.min(this.gun.mag - this.ammo, this.reserve);
                 this.ammo += rounds;
                 this.reserve -= rounds;
             });
@@ -232,12 +275,13 @@ export class Player extends Entity {
     act(name, onDone) {
         this.busy = true;
 
-        this.once(`animationcomplete-raider-${name}`, () => {
+        const key = this.animKey(name);
+        this.once(`animationcomplete-${key}`, () => {
             this.busy = false;
             onDone?.();
         });
 
-        this.play(`raider-${name}`);
+        this.play(key);
 
         // this.anims.play(`raider-${name}`, true);
     }
@@ -249,7 +293,8 @@ export class Player extends Entity {
         return this.scene.enemies.getChildren()
             .filter((e) => {
                 const dist = (e.x - this.x) * dir;
-                return !e.isDead && dist > -6 && dist <= range &&
+                const wide = e.isBoss ? e.body.halfWidth : 0; // bosses are hit at their edge
+                return !e.isDead && !e.hidden && dist > -6 - wide && dist - wide <= range &&
                     gunY >= e.body.top - 4 && gunY <= e.body.bottom;
             })
             .sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x));
@@ -265,7 +310,8 @@ export class Player extends Entity {
         //     target.y
         // );
 
-        this.scene.sfx.shot();
+        const SHOT = this.gun;
+        this.scene.sfx.shot(this.gunName);
         this.scene.cameras.main.shake(90, 0.002);
         const target = this.targets(SHOT.range)[0];
         const gunY = this.body.top + 10;
@@ -276,7 +322,7 @@ export class Player extends Entity {
         const explosive = hit && (!target || hit.distance < Math.abs(target.x - this.x)) ? hit.explosive : null;
         if (!target && !explosive) return;
 
-        const dir = explosive ? facing : Math.sign(target.x - this.x);
+        const dir = explosive ? facing : Math.sign(target.x - this.x) || facing;
         const endX = explosive ? this.x + dir * hit.distance : target.x;
 
         // walls stop the shot
@@ -328,7 +374,7 @@ export class Player extends Entity {
             this.leaveLadder();
             return false;
         }
-        if ((move < 0 && feet <= top) || (move > 0 && feet >= bottom)) {
+        if ((move < 0 && feet <= top) || (move > 0 && feet >= bottom && !this.ladder.hangs)) {
             this.body.y = (move < 0 ? top : bottom) - this.body.height;
             this.leaveLadder();
             this.setVelocityY(0);
@@ -341,7 +387,7 @@ export class Player extends Entity {
         // Never overshoot the ends
         const dt = this.scene.game.loop.delta / 1000;
         const room = move < 0 ? feet - top : bottom - feet;
-        const speed = this.busy ? 0 : Math.min(CLIMB_SPEED, room / dt + 1);
+        const speed = this.busy ? 0 : Math.min(CLIMB_SPEED, Math.max(0, room / dt) + (this.ladder.hangs && move > 0 ? 0 : 1));
         this.setVelocity((x - this.body.center.x) * 10, move * speed);
         return true;
     }
@@ -350,7 +396,7 @@ export class Player extends Entity {
         if (!this.ladder) return;
         this.ladder = null;
         this.body.setAllowGravity(true);
-        this.setDepth(0);
+        this.setDepth(this.baseDepth);
     }
 
     handleMovement(cursors, time){
@@ -404,8 +450,8 @@ export class Player extends Entity {
 
         if (this.ladder) {
             // no climbing sprites, so walk the rungs and stand still between steps
-            if (this.body.velocity.y) this.anims.play('raider-walk', true);
-            else this.anims.play('raider-idle', true);
+            if (this.body.velocity.y) this.anims.play(this.animKey('walk'), true);
+            else this.anims.play(this.animKey('idle'), true);
             return;
         }
 
@@ -415,7 +461,7 @@ export class Player extends Entity {
         else if (!this.grounded) name = 'jump';
         else if (this.body.velocity.x !== 0) name = 'run';
 
-        this.anims.play(`raider-${name}`, true);
+        this.anims.play(this.animKey(name), true);
 
         if (this.grounded && this.body.velocity.x !== 0) {
             this.scene.sfx.footstep(this.scene.time.now);
