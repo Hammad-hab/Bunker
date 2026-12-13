@@ -7,6 +7,7 @@ import { Level1 } from "./scenes/Lvl1";
 import { Arena } from "./scenes/Arena";
 import { PauseScene } from "./scenes/PauseScene";
 import { GameOverScene } from "./scenes/GameOverScene";
+import { BadgeScene } from "./scenes/BadgeScene";
 
 // More information about config: https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
 const config = {
@@ -39,6 +40,7 @@ const config = {
         Arena,
         PauseScene,
         GameOverScene,
+        BadgeScene,
         // SplashScene,
     ]
 };

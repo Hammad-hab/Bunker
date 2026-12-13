@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { Level1, mapFile } from "./Lvl1";
 import { ArenaWaves } from "../objects/ArenaWaves";
 import { BOSSES } from "../objects/Boss";
+import { winBadge } from "../objects/Badge";
 import { COLORS } from "../gameobjects/ui";
 
 const FALL_DAMAGE = 25;
@@ -28,6 +29,7 @@ export class Arena extends Level1 {
         super.onEnemyKilled(enemy);
         if (!enemy.isBoss) return;
         this.run.bosses++;
+        if (this.run.bosses % BOSSES.length === 0) winBadge();
         this.slots.bounty = true; // the next roll is a free jackpot
         this.waves.onBossKilled();
         this.player.health = this.player.maxHealth;

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { COLORS, addMenu, getBest } from '../gameobjects/ui';
+import { PERKS, getBadge } from '../objects/Badge';
 
 // this is cleaner
 const BG_KEYS = ['bg-00', 'bg-11', 'bg-22', 'bg-33', 'bg-44'];
@@ -35,10 +36,13 @@ export class StartMenu extends Phaser.Scene {
         // );
 
         BG_KEYS.forEach(key => this.load.image(key, `/parallax/${key}.png`)); // NEW
+        this.load.image('badge', '/badge.png');
     }
 
     create(){
-        
+        const { perk, pending } = getBadge();
+        if (pending) return this.scene.start('BadgeScene', {}); // closed the game before picking
+
         const viewW = this.scale.width;
         const viewH = this.scale.height;
 
@@ -90,6 +94,11 @@ export class StartMenu extends Phaser.Scene {
         const best = getBest();
         if (best.wave) menu.addText(0, 10, `Best: wave ${best.wave}, ${best.kills} kills`, 18, COLORS.gold);
 
+        if (perk) {
+            menu.addBadge(-212, -62, 80);
+            menu.addText(-212, -8, PERKS[perk].label, 14, COLORS.gold);
+        }
+
         //controls
         const controls = [
             ['A / D', 'Move'],
@@ -116,7 +125,7 @@ export class StartMenu extends Phaser.Scene {
         // this.layerBack.tilePositionX += 5*dt;
         // this.layerFront.tilePositionX += 15*dt;
 
-        this.layers.forEach((layer, i) => {
+        this.layers?.forEach((layer, i) => {
             //     layer.tilePositionX += 5 * (i + 1) * dt / layer.tileScaleX;
             layer.x = (layer.x + 5 * (i + 1) * dt) % layer.width;
             layer.images.forEach((img, n) => img.x = Math.round(n * layer.width - layer.x));

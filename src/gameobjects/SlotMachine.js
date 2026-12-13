@@ -23,7 +23,7 @@ const PRIZES = {
     SPD: { amount: 5, label: (n) => `+${n}% speed`,
         apply: (p, n) => (p.moveSpeed *= 1 + n / 100) },
     VIT: { amount: 10, label: (n) => `+${n} max HP`,
-        apply: (p, n) => { p.maxHealth += n; p.health += n; } },
+        apply: (p, n) => { p.baseHealth += n; p.health += n; } },
 
     // Only on the reels when `when` says so. weight: how many times it's on each reel.
     EXPLOSIVE: { amount: 3, label: (n) => `${n} explosives`, weight: 2,

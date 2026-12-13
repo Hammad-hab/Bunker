@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { Entity } from "./Entity";
+import { getPerk } from "./Badge";
 
 // name: [file, frame count, fps, repeat, feetX]
 const ANIMS = {
@@ -42,7 +43,7 @@ export const GUNS = {
     pistol: { damage: 75, range: 240, mag: 10, frame: 1, reloadFrame: 1, prefix: "pistol-" }, // Ruletka prize, more than twice as fast
 };
 // What the player keeps when going through a door
-const CARRIED = ["gunName", "ammo", "reserve", "damageMult", "maxHealth", "health", "moveSpeed"];
+const CARRIED = ["gunName", "ammo", "reserve", "damageMult", "baseHealth", "health", "moveSpeed"];
 
 const MELEE = { damage: 50, range: 30, frame: 2 };
 
@@ -87,6 +88,7 @@ export class Player extends Entity {
     constructor({scene, x, y, moveSpeed, jumpSpeed}){
         super(scene, x, y, 'raider-idle');
 
+        this.perk = getPerk(); // from the badge, on top of everything won in this run
         this.moveSpeed = moveSpeed;
         this.jumpSpeed = jumpSpeed;
         this.lastGrounded = -1000;
@@ -96,10 +98,10 @@ export class Player extends Entity {
         this.click = null; // mouse click waiting to be handled, see onClick()
         this.gunName = "shotgun";
         this.ammo = this.gun.mag;
-        this.reserve = START_RESERVE;
+        this.reserve = START_RESERVE + this.perk.ammo;
         this.damageMult = 1;
-        this.maxHealth = MAX_HEALTH;
-        this.health = MAX_HEALTH;
+        this.baseHealth = MAX_HEALTH;
+        this.health = this.maxHealth;
         this.isDead = false;
         this.baseDepth = scene.isArena ? 6 : 0; // in front of the bosses
         this.setDepth(this.baseDepth);
@@ -126,7 +128,13 @@ export class Player extends Entity {
     }
 
     get gun() {
-        return GUNS[this.gunName];
+        const gun = GUNS[this.gunName];
+        const { mag, range, damage } = this.perk;
+        return { ...gun, mag: gun.mag * mag, range: gun.range * range, damage: gun.damage * damage };
+    }
+
+    get maxHealth() {
+        return this.baseHealth + this.perk.health;
     }
 
     // Animations that show a gun have a version for each one
@@ -147,6 +155,9 @@ export class Player extends Entity {
 
     load(saved) {
         Object.assign(this, saved);
+        // the badge may have another perk now
+        this.health = Math.min(this.health, this.maxHealth);
+        this.ammo = Math.min(this.ammo, this.gun.mag);
         this.play(this.animKey('idle'));
     }
 
@@ -283,7 +294,8 @@ export class Player extends Entity {
             onDone?.();
         });
 
-        this.play(key);
+        const { frameRate } = this.scene.anims.get(key);
+        this.play({ key, frameRate: frameRate * (name === 'reload' ? this.perk.reload : 1) });
 
         // this.anims.play(`raider-${name}`, true);
     }
@@ -341,7 +353,7 @@ export class Player extends Entity {
 
     melee() {
         const dir = this.flipX ? -1 : 1;
-        this.targets(MELEE.range).forEach((e) => e.takeDamage(MELEE.damage * this.damageMult, dir));
+        this.targets(MELEE.range).forEach((e) => e.takeDamage(MELEE.damage * this.perk.damage * this.damageMult, dir));
 
         // this.targets(100).forEach(e => e.takeDamage(100));
     }
@@ -408,10 +420,10 @@ export class Player extends Entity {
         const right = cursors.right.isDown || scene.keys.D.isDown;
 
         if (left && !right) {
-            this.setVelocityX(-this.moveSpeed);
+            this.setVelocityX(-this.moveSpeed * this.perk.speed);
             if (!this.busy) this.setFlipX(true);
         } else if (right && !left) {
-            this.setVelocityX(this.moveSpeed);
+            this.setVelocityX(this.moveSpeed * this.perk.speed);
             if (!this.busy) this.setFlipX(false);
         } else {
             this.setVelocityX(0);

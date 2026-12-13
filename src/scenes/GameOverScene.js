@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { COLORS, addMenu, getBest, saveBest } from "../gameobjects/ui";
+import { getBadge } from "../objects/Badge";
 
 // Drawn on top of the level after the player dies, or shown by itself (won: true)
 // after the last boss
@@ -9,6 +10,8 @@ export class GameOverScene extends Phaser.Scene {
     }
 
     create({ run, level, won = false }) {
+        if (getBadge().pending) return this.scene.start("BadgeScene", { run, level, won });
+
         const { width, height } = this.scale;
         const { wave, kills, bosses } = run;
         const record = saveBest({ wave, kills });

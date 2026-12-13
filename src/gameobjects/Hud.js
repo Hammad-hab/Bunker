@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { COLORS, addText, getBest } from "./ui";
+import { PERKS, getBadge } from "../objects/Badge";
 
 const HP_W = 76;
 const BOSS_W = 120;
@@ -110,7 +111,8 @@ export class Hud {
 
         const dmg = Math.round((player.damageMult - 1) * 100);
         const spd = Math.round((player.moveSpeed / this.baseSpeed - 1) * 100);
-        this.buffs.setText([player.gunName === "pistol" && "Pistol", dmg && `Damage +${dmg}%`, spd && `Speed +${spd}%`].filter(Boolean).join("\n"));
+        const badge = PERKS[getBadge().perk];
+        this.buffs.setText([badge && `Badge ${badge.label}`, player.gunName === "pistol" && "Pistol", dmg && `Damage +${dmg}%`, spd && `Speed +${spd}%`].filter(Boolean).join("\n"));
 
         const left = waves.toSpawn + alive.length;
         this.remaining.setText(left ? `${left} left${waves.cursed ? " - cursed" : ""}` : "");

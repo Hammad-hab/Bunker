@@ -1,3 +1,5 @@
+import Phaser from "phaser";
+
 // Shared look of the menus, HUD and popups
 const FONT = "russianfaded, typedigits, monospace";
 export const COLORS = {
@@ -56,17 +58,37 @@ export function addMenu(scene) {
         menu.add(button);
         return button;
     };
+    menu.addBadge = (x, y, size) => {
+        scene.textures.get("badge").setFilter(Phaser.Textures.FilterMode.LINEAR); // shrunk a lot
+        const badge = scene.add.image(x, y, "badge").setDisplaySize(size, size);
+        menu.add(badge);
+        return badge;
+    };
     return menu;
+}
+
+// Things remembered between games. Storage can be blocked (private window etc.) or
+// corrupted, then the defaults are used and nothing is remembered.
+export function readSaved(key, defaults) {
+    try {
+        return { ...defaults, ...JSON.parse(localStorage.getItem(key)) };
+    } catch {
+        return { ...defaults };
+    }
+}
+
+export function writeSaved(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+        // not remembered
+    }
 }
 
 const BEST_KEY = "bunker-best";
 
 export function getBest() {
-    try {
-        return { wave: 0, kills: 0, ...JSON.parse(localStorage.getItem(BEST_KEY)) };
-    } catch {
-        return { wave: 0, kills: 0 }; // storage blocked or corrupted
-    }
+    return readSaved(BEST_KEY, { wave: 0, kills: 0 });
 }
 
 // Saves the run if it beats the best one. Returns true on a new record.
@@ -74,11 +96,7 @@ export function saveBest(run) {
     const best = getBest();
     const better = run.wave > best.wave || (run.wave === best.wave && run.kills > best.kills);
     if (!better) return false;
-    try {
-        localStorage.setItem(BEST_KEY, JSON.stringify(run));
-    } catch {
-        // private window etc: the record just won't be remembered
-    }
+    writeSaved(BEST_KEY, run);
     return true;
 }
 
