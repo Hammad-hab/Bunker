@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { settings } from "../settings";
 
 const FLIP_X = 1;
 const FLIP_Y = 2;
@@ -16,11 +17,18 @@ const DEFAULT_TILE_TYPES = {
     decor: "decor",
     background: "background", // no collision, always behind blocks and player
     ignore: "ignore",
+    explosive: "explosive", // no collision, blows up when shot (see explode)
+    ladder: "ladder", // no collision, can be climbed (see buildLadders)
     spawn: "spawn", // marks where the player starts (not drawn)
     playerspawn: "spawn",
     player_spawn: "spawn",
     playerstart: "spawn",
 };
+
+// How strong explosives are, unless the level says otherwise. Damage is for the middle
+// of the explosion, half as much at its edge.
+const DEFAULT_BLAST = { radius: 72, zombies: 180, player: 40 };
+const CHAIN_DELAY_MS = 120; // before an explosion sets off the explosives next to it
 
 // Slope surface height at the tile's LEFT and RIGHT edge, as a fraction of the tile
 // height measured from the top (0 = top edge, 1 = bottom edge). Keys are LDtk enum
@@ -61,6 +69,9 @@ export class BaseLevel extends Phaser.Scene {
             config.backgroundLayers ?? ["Background"],
         );
         this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
+        this.blast = { ...DEFAULT_BLAST, ...config.blast };
+        this.explosives = []; // { tiles, bounds }, filled by buildExplosives()
+        this.ladders = []; // { x, left, right, top, bottom }, filled by buildLadders()
         this.slopes = new Map(); // "col,row" -> { left, right }
         this.slopeBodies = new Set(); // game objects that walk on slopes
         this.maxSlopeRatio = 1; // steepest slope used (rise per unit of width)
@@ -110,13 +121,14 @@ export class BaseLevel extends Phaser.Scene {
     createBackground() {}
     onLevelLoaded() {}
     updateLevel(time, delta) {}
+    onExplosion(x, y, blast) {} // hurt whatever is in range here
 
     get mapCacheKey() {
         return `level-data-${this.levelKey}`;
     }
 
     tilesetKey(uid) {
-        return `tileset-${uid}`;
+        return `tileset-${this.levelKey}-${uid}`; // every map numbers its tilesets from 1
     }
 
     // Returns a frame name for the tile's source rect, creating it on first use.
@@ -134,8 +146,9 @@ export class BaseLevel extends Phaser.Scene {
 
     // Override for custom rules. `tileId` is the index in the tileset grid.
     getTileType(tileId, tilesetInfo, layer) {
-        // the spawn marker works on any layer, including decor and background
-        if (tilesetInfo.typeById.get(tileId) === "spawn") return "spawn";
+        // these work on any layer, including decor and background
+        const tagged = tilesetInfo.typeById.get(tileId);
+        if (tagged === "spawn" || tagged === "explosive") return tagged;
         if (this.backgroundLayers.has(layer.__identifier)) return "background";
         if (this.decorLayers.has(layer.__identifier)) return "decor";
         return tilesetInfo.typeById.get(tileId) ?? "decor";
@@ -169,14 +182,12 @@ export class BaseLevel extends Phaser.Scene {
         this.level = level;
         this.tilesetInfo = this.buildTilesetInfo(project);
 
-        // World tile size comes from the first non-decor tile layer, so a
-        // finer-grid decoration layer (e.g. 16px trees) doesn't change physics scale.
-        const firstTileLayer = level.layerInstances.find(
-            (l) =>
-                l.__tilesetDefUid != null &&
-                !this.decorLayers.has(l.__identifier) &&
-                !this.backgroundLayers.has(l.__identifier),
-        );
+        // World tile size comes from the first layer with solid tiles, so a finer-grid
+        // layer (e.g. 16px trees or crates) doesn't change physics scale.
+        const firstTileLayer = level.layerInstances.find((l) => {
+            const info = this.tilesetInfo.get(l.__tilesetDefUid);
+            return info && this.layerTiles(l).some((t) => this.getTileType(t.t, info, l) === "solid");
+        });
         const grid = firstTileLayer?.__gridSize ?? project.defaultGridSize;
         this.tileW = grid;
         this.tileH = grid;
@@ -190,6 +201,8 @@ export class BaseLevel extends Phaser.Scene {
         }
         this.setupPhysicsWorld();
         this.buildTiles(level);
+        this.buildLadders();
+        this.buildExplosives();
         this.collectEntities(level);
         this.computeSpawnColumn();
 
@@ -253,12 +266,15 @@ export class BaseLevel extends Phaser.Scene {
 
         this.solids = this.physics.add.staticGroup();
         this.spikes = this.physics.add.staticGroup();
+        this.ladderTops = this.physics.add.staticGroup();
         this.decor = this.add.group();
     }
 
     buildTiles(level) {
         this.columnTop = new Map();
         this.spawnTile = null;
+        this.ladderTiles = []; // { x, y, size }, y is the top
+        this.explosiveTiles = [];
 
         // LDtk lists layers top-most first, so draw in reverse
         const layers = [...level.layerInstances].reverse();
@@ -305,6 +321,16 @@ export class BaseLevel extends Phaser.Scene {
                     this.decor.add(
                         decorate(this.add.image(x, y, texKey, frame)),
                     );
+                } else if (type === "explosive") {
+                    const image = decorate(this.add.image(x, y, texKey, frame));
+                    this.decor.add(image);
+                    this.explosiveTiles.push({ image, layer, x, y, src: t.src });
+                } else if (type === "ladder") {
+                    this.decor.add(
+                        decorate(this.add.image(x, y, texKey, frame)),
+                    );
+                    const size = layer.__gridSize;
+                    this.ladderTiles.push({ x, y: y - size, size });
                 } else if (type === "slope") {
                     // Drawn like decor; collision is handled in resolveSlopes()
                     this.decor.add(
@@ -337,6 +363,175 @@ export class BaseLevel extends Phaser.Scene {
                 }
             }
         });
+    }
+
+    // An explosive can be drawn with several tiles. Tiles that are neighbours both on
+    // the map and in the tileset are parts of the same one.
+    buildExplosives() {
+        const left = new Set(this.explosiveTiles);
+        const joined = (a, b) => {
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            return (
+                a.layer === b.layer &&
+                Math.abs(dx) + Math.abs(dy) === a.layer.__gridSize &&
+                b.src[0] - a.src[0] === dx &&
+                b.src[1] - a.src[1] === dy
+            );
+        };
+
+        this.explosives = [];
+        for (const first of left) {
+            left.delete(first);
+            const parts = [first];
+            for (const part of parts) {
+                for (const other of left) {
+                    if (!joined(part, other)) continue;
+                    left.delete(other);
+                    parts.push(other);
+                }
+            }
+
+            const bounds = parts[0].image.getBounds();
+            for (const { image } of parts) Phaser.Geom.Rectangle.Union(bounds, image.getBounds(), bounds);
+            this.explosives.push({ tiles: parts.map((p) => p.image), bounds });
+        }
+    }
+
+    // First explosive a horizontal shot from (x, y) would hit. dir is -1 or 1.
+    explosiveInLine(x, y, dir, range) {
+        const distance = ({ bounds: b }) => Math.max(0, dir > 0 ? b.left - x : x - b.right);
+        return this.explosives
+            .filter(
+                (e) =>
+                    y >= e.bounds.top && y <= e.bounds.bottom &&
+                    (e.bounds.centerX - x) * dir > 0 && distance(e) <= range,
+            )
+            .map((e) => ({ explosive: e, distance: distance(e) }))
+            .sort((a, b) => a.distance - b.distance)[0];
+    }
+
+    explode(explosive) {
+        const index = this.explosives.indexOf(explosive);
+        if (index < 0) return; // already gone
+        this.explosives.splice(index, 1);
+        explosive.tiles.forEach((tile) => tile.destroy());
+
+        const { centerX: x, centerY: y } = explosive.bounds;
+        const { radius } = this.blast;
+        this.drawExplosion(x, y);
+        this.onExplosion(x, y, this.blast);
+
+        // set off the others nearby
+        this.time.delayedCall(CHAIN_DELAY_MS, () => {
+            this.explosives
+                .filter(({ bounds: b }) => Phaser.Math.Distance.Between(x, y, b.centerX, b.centerY) <= radius)
+                .forEach((e) => this.explode(e));
+        });
+    }
+
+    shake(duration, intensity) {
+        if (settings.shake) this.cameras.main.shake(duration, intensity);
+    }
+
+    drawExplosion(x, y) {
+        const { radius } = this.blast;
+        const done = (tween, [target]) => target.destroy();
+        const ring = (color, size, duration) => {
+            const circle = this.add.circle(x, y, size, color).setDepth(20).setScale(0.2);
+            this.tweens.add({ targets: circle, scale: 1, alpha: 0, duration, ease: "Cubic.easeOut", onComplete: done });
+        };
+        ring(0xd0342c, radius, 450);
+        ring(0xff9a3c, radius * 0.7, 380);
+        ring(0xfff1b8, radius * 0.4, 300);
+
+        for (let i = 0; i < 18; i++) {
+            const angle = Phaser.Math.FloatBetween(0, Math.PI * 2);
+            const reach = Phaser.Math.Between(radius * 0.4, radius + 15);
+            const size = Phaser.Math.Between(2, 4);
+            const bit = this.add
+                .rectangle(x, y, size, size, Phaser.Utils.Array.GetRandom([0xffcc4d, 0xff7a3c, 0xd0342c, 0x2a1a2e]))
+                .setDepth(21);
+            this.tweens.add({
+                targets: bit,
+                x: x + Math.cos(angle) * reach,
+                y: y + Math.sin(angle) * reach,
+                alpha: 0,
+                duration: Phaser.Math.Between(350, 700),
+                ease: "Cubic.easeOut",
+                onComplete: done,
+            });
+        }
+        this.shake(250, 0.008);
+    }
+
+    // Joins neighbouring ladder tiles into climbable ladders. Works for any tile size.
+    buildLadders() {
+        const { tileH } = this;
+        const solids = this.solids.getChildren().map((tile) => tile.body);
+        const left = new Set(this.ladderTiles);
+
+        this.ladders = [];
+        for (const first of left) {
+            left.delete(first);
+            const parts = [first];
+            for (const a of parts) {
+                for (const b of left) {
+                    if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) !== a.size) continue;
+                    left.delete(b);
+                    parts.push(b);
+                }
+            }
+
+            const x1 = Math.min(...parts.map((t) => t.x));
+            const x2 = Math.max(...parts.map((t) => t.x + t.size));
+            const y1 = Math.min(...parts.map((t) => t.y));
+            const y2 = Math.max(...parts.map((t) => t.y + t.size));
+            const over = solids.filter((b) => b.right > x1 && b.x < x2);
+            const beside = solids.filter((b) => b.right >= x1 && b.x <= x2 && b.y >= y1 && b.y < y2);
+
+            // The handles stick out above the floor the ladder leads to, so you get off
+            // at the highest floor next to it and not at the top of the drawing.
+            const top = Math.min(
+                ...over.filter((b) => b.y <= y1 && b.bottom > y1).map((b) => b.y),
+                ...beside.filter((b) => b.y < y2 - tileH).map((b) => b.y),
+            );
+            this.ladders.push({
+                x: x1 + (x2 - x1) * 0.375, // the rungs are left of the drawing's middle
+                left: x1,
+                right: x2,
+                top: Number.isFinite(top) ? top : y1,
+                bottom: y2,
+                // nothing to stand on below: the player holds on to the last rung
+                hangs: !over.some((b) => b.y >= y2 - 4 && b.y <= y2 + 4),
+            });
+
+            // Something to stand on at the top. Open from below, so you can climb through.
+            const ladder = this.ladders.at(-1);
+            if (!over.some((b) => b.y === ladder.top)) {
+                const floor = this.add.zone((x1 + x2) / 2, ladder.top + 4, x2 - x1, 8);
+                this.ladderTops.add(floor);
+                floor.body.checkCollision.down = false;
+                floor.body.checkCollision.left = false;
+                floor.body.checkCollision.right = false;
+            }
+        }
+    }
+
+    // Puts an extra explosive in the level, standing on (x, feetY)
+    addExplosive(x, feetY, texture) {
+        const image = this.add.image(x, feetY, texture).setOrigin(0.5, 1).setDepth(1);
+        this.decor.add(image);
+        const explosive = { tiles: [image], bounds: image.getBounds() };
+        this.explosives.push(explosive);
+        return explosive;
+    }
+
+    // The ladder a body's centre is on, if any. Feet may be on its top or bottom edge.
+    ladderAt(x, feetY) {
+        return this.ladders.find(
+            (l) => x >= l.left && x <= l.right && feetY >= l.top - 2 && feetY <= l.bottom + 2,
+        );
     }
 
     collectEntities(level) {

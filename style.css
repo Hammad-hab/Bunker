@@ -1,10 +1,18 @@
   @font-face {
         font-family: russianfaded;
-        src: url('fonts/BladeRunnerScreenPlay.ttf');
+        src: url('/fonts/BladeRunnerScreenPlay.ttf');
         font-weight:400;
         font-weight:normal;
       }
       
+/* russianfaded has no digits or these symbols, so borrow them from a typewriter font */
+@font-face {
+    font-family: typedigits;
+    src: local("Courier New Bold"), local("CourierNewPS-BoldMT");
+    unicode-range: U+21, U+25, U+28-29, U+30-39, U+3C, U+3E;
+    size-adjust: 112%;
+}
+
 body {
     margin: 0;
     padding: 0;

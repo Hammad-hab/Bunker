@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { Entity } from "./Entity";
 
+const LEAP_SPEED = 90; // sideways, when jumping over a hole
+
 class Enemy extends Entity {
     constructor(scene, x, y, config) {
         const idle = `${config.type}-idle`;
@@ -15,6 +17,8 @@ class Enemy extends Entity {
             jumpPower: 15,
             maxJumpTiles: 3,
             scale: 0.5,
+            stunMs: 450,
+            knockback: 40,
             ...config.stats,
         };
 
@@ -54,27 +58,37 @@ class Enemy extends Entity {
         this.once("destroy", () => scene.slopeBodies.delete(this));
     }
 
+    // Slow motion from Ruletka also slows the animations, and with them the attacks
+    preUpdate(time, delta) {
+        super.preUpdate(time, delta * this.scene.enemyPace);
+    }
+
     setAnim(name) {
         this.anims.play(`${this.type}-${name}`, true);
         // this.anims.play(name, true);
     }
 
-    takeDamage(amount) {
+    // dir: which way the hit pushes, -1 or 1
+    takeDamage(amount, dir = 0) {
         if (this.isDead) return;
 
         this.health -= amount;
-        this.setVelocityX(0);
+        this.scene.hud.popup(this.body.center.x, this.body.top - 8, Math.round(amount));
 
         // this.health = Math.max(0, amount);
 
         if (this.health > 0) {
-            this.stunnedUntil = this.scene.time.now + 300;
-            this.setAnim("hurt");
+            if (this.stats.stunMs > 0) {
+                this.setVelocityX(dir * this.stats.knockback);
+                this.stunnedUntil = this.scene.time.now + this.stats.stunMs;
+                this.setAnim("hurt");
+            }
             return;
         }
 
         this.isDead = true;
         this.scene.sfx.zombieDeath();
+        this.scene.onEnemyKilled(this);
         this.body.stop();
         this.body.enable = false;
 
@@ -88,10 +102,12 @@ class Enemy extends Entity {
     }
 
     inReach(player) {
-        return (
-            Math.abs(player.x - this.x) < this.stats.attackRange &&
-            Math.abs(player.y - this.y) < 40
-        );
+        // Space between the two bodies, so it works for zombies of any size
+        const a = this.body;
+        const b = player.body;
+        const gapY = Math.max(a.top - b.bottom, b.top - a.bottom);
+
+        return Math.abs(player.x - this.x) < this.stats.attackRange && gapY < 8;
 
         // return Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) < 20;
     }
@@ -122,7 +138,71 @@ class Enemy extends Entity {
         // const solidAt = (y) => physics.overlapRect(aheadX, y, 2, 2);
         // wasn't filtering out other bodies
 
-        return solidAt(feetY) && !solidAt(feetY - tileH * this.stats.maxJumpTiles);
+        if (!solidAt(feetY)) return false;
+
+        // Any gap we fit through within jump height will do. Only checking the highest
+        // tile left zombies stuck behind low steps that have a roof above them.
+        const tall = Math.ceil(this.body.height / tileH);
+        for (let up = 1; up <= this.stats.maxJumpTiles; up++) {
+            let clear = true;
+            for (let i = 0; i < tall; i++) clear &&= !solidAt(feetY - tileH * (up + i));
+            if (clear) return true;
+        }
+        return false;
+    }
+
+    // Straight above the player we'd turn around on the spot forever, so pick a
+    // side and keep walking until we drop off the ledge.
+    chaseDir(player) {
+        const dx = player.x - this.x;
+        const below = player.body.bottom - this.body.bottom > 40;
+
+        if (!below || Math.abs(dx) > 250) this.dropDir = 0;
+        else if (!this.dropDir && Math.abs(dx) < 8) this.dropDir = this.flipX ? -1 : 1;
+
+        if (this.dropDir) {
+            const { left, right } = this.body.blocked;
+            const wall = this.dropDir > 0 ? right : left;
+            if (wall && !this.canJump(this.dropDir)) this.dropDir *= -1;
+            return this.dropDir;
+        }
+        return Math.abs(dx) < 4 ? 0 : Math.sign(dx);
+    }
+
+    // True if walking on would mean falling off the map
+    pitAhead(dir) {
+        const { mapH } = this.scene;
+        const feet = this.body.bottom;
+        const x = dir > 0 ? this.body.right + 3 : this.body.left - 3;
+        return !this.floorIn(x - 1, feet, 2, mapH - feet);
+    }
+
+    floorIn(x, y, width, height) {
+        const { solids, physics } = this.scene;
+        return physics.overlapRect(x, y, width, height, false, true).some((b) => solids.contains(b.gameObject));
+    }
+
+    // At the edge of a hole: jump over it if it's narrow enough, otherwise wait there.
+    // Returns true if that took care of this frame's movement.
+    avoidPit(dir) {
+        if (!this.body.blocked.down) {
+            if (!this.leaping) return false;
+            this.setVelocityX(this.leaping * LEAP_SPEED);
+            return true;
+        }
+        this.leaping = 0;
+        if (!dir || !this.pitAhead(dir)) return false;
+
+        const edge = dir > 0 ? this.body.right : this.body.left;
+        const near = dir > 0 ? edge + 8 : edge - 8 - 40;
+        if (this.floorIn(near, this.body.bottom - 4, 40, this.scene.tileH * 3)) {
+            this.leaping = dir;
+            this.setVelocity(dir * LEAP_SPEED, -this.stats.jumpPower * this.scene.tileH * 0.8);
+        } else {
+            this.setVelocityX(0);
+            this.setAnim("idle");
+        }
+        return true;
     }
 
     update(player) {
@@ -136,7 +216,7 @@ class Enemy extends Entity {
             return;
         }
 
-        const dir = Math.sign(player.x - this.x);
+        const dir = this.inReach(player) ? Math.sign(player.x - this.x) : this.chaseDir(player);
 
         if (dir !== 0) this.setFlipX(dir < 0);
 
@@ -146,11 +226,16 @@ class Enemy extends Entity {
             return;
         }
 
+        if (this.scene.avoidPits && this.avoidPit(dir)) return;
+
         if (this.canJump(dir)) {
             this.setVelocityY(-this.stats.jumpPower * this.scene.tileH);
+            // Step back a little: pressed flat against the wall, Arcade cancels the jump
+            this.setVelocityX(-dir * 60);
+            return;
         }
 
-        this.setVelocityX(this.stats.walkSpeed * dir);
+        this.setVelocityX(this.stats.walkSpeed * this.scene.enemyPace * dir);
         this.setAnim(dir === 0 ? "idle" : "walk");
 
         // this.setVelocityX(this.stats.walkSpeed);

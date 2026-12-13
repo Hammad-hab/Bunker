@@ -52,6 +52,9 @@ export class Preloader extends Phaser.Scene {
         this.cache.bitmapFont.add('knighthawks', Phaser.GameObjects.RetroFont.Parse(this, config));
         */
         // When all the assets are loaded go to the next scene
-        this.scene.start("StartMenu");
+        // Wait for the font first, or the first texts are drawn in a fallback one
+        Promise.all([document.fonts.load("16px russianfaded"), document.fonts.load("16px typedigits", "0")])
+            .catch(() => {})
+            .finally(() => this.scene.start("StartMenu"));
     }
 }

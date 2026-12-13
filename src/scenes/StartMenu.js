@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { COLORS, addMenu, getBest } from '../gameobjects/ui';
+import { PERKS, getBadge } from '../objects/Badge';
 
 // this is cleaner
 const BG_KEYS = ['bg-00', 'bg-11', 'bg-22', 'bg-33', 'bg-44'];
@@ -34,10 +36,13 @@ export class StartMenu extends Phaser.Scene {
         // );
 
         BG_KEYS.forEach(key => this.load.image(key, `/parallax/${key}.png`)); // NEW
+        this.load.image('badge', '/badge.png');
     }
 
     create(){
-        
+        const { perk, pending } = getBadge();
+        if (pending) return this.scene.start('BadgeScene', {}); // closed the game before picking
+
         const viewW = this.scale.width;
         const viewH = this.scale.height;
 
@@ -73,35 +78,49 @@ export class StartMenu extends Phaser.Scene {
 
         
         //opacity layer
-        this.add.rectangle(viewW/2,viewH/2,viewW,viewH, 0x000000,0.2); //adjust last param for opactiy
+        this.add.rectangle(viewW/2,viewH/2,viewW,viewH, 0x0b0710,0.45); //adjust last param for opactiy
 
+        const menu = addMenu(this);
 
         //title
-        this.add.text(viewW/2,viewH/2 - 50,'Bunker',{fontSize:'86px',fill:'#ffffff', fontFamily: "russianfaded"})
-            .setOrigin(.5,.5)
-            .setDepth(1);
-        
+        menu.addText(0, -190, 'Bunker', 96).setShadow(0, 4, '#000000', 0, true, true);
+        menu.addText(0, -115, 'Survive. Gamble. Repeat.', 22, COLORS.red).setShadow(0, 2, '#000000', 0, true, true);
+
         //start button
-        const startButton = this.add.text(viewW/2, viewH/2 + 50, 'Start Game',
-            {
-                fontSize: '32px', fontStyle: 'bold', color:'#ffffff', backgroundColor:'#333333', fontFamily: "russianfaded"
-            })
-            .setOrigin(.5,.5)
-            .setDepth(1)
-            .setInteractive({useHandCursor:true})
+        const start = () => this.scene.start('Level1', { run: null });//replace with levelname variable or something if we're doing levels
+        menu.addButton(-45, 'Start Game (Enter)', start);
+        this.input.keyboard.once('keydown-ENTER', start);
 
-        //effect on hover
-        startButton.on('pointerover',()=>{
-            startButton.setStyle({color:'#555555'});
-        });
+        const best = getBest();
+        if (best.wave) menu.addText(0, 10, `Best: wave ${best.wave}, ${best.kills} kills`, 18, COLORS.gold);
 
-        startButton.on('pointerout',()=>{
-            startButton.setStyle({color:'#ffffff'});
-        });
+        if (perk) {
+            menu.addBadge(-212, -62, 80);
+            menu.addText(-212, -8, PERKS[perk].label, 14, COLORS.gold);
+        }
 
-        //logic
-        startButton.on('pointerdown',()=>{
-            this.scene.start('Level1');//replace with levelname variable or something if we're doing levels
+        const small = { fontSize: '16px', fixedWidth: 84, align: 'center', padding: { x: 4, y: 7 } };
+        menu.addButton(-65, 'Settings', () => this.scene.start('SettingsScene', { back: 'StartMenu' }), small).setX(218);
+        menu.addButton(-25, 'Credits', () => this.scene.start('CreditsScene'), small).setX(218);
+
+        menu.addText(0, 261, 'Made by Freefall-studios', 14, COLORS.dim);
+
+        //controls
+        const controls = [
+            ['A / D', 'Move'],
+            ['W / Space', 'Jump'],
+            ['W / S', 'Climb ladders'],
+            ['Right click / E', 'Shoot'],
+            ['E at a door', 'Go through'],
+            ['Left click / Q', 'Melee'],
+            ['R', 'Reload'],
+            ['Esc / P', 'Pause'],
+        ];
+        menu.add(this.add.rectangle(0, 145, 420, 210, 0x000000, 0.55).setStrokeStyle(2, 0x5a1714));
+        controls.forEach(([key, action], i) => {
+            const rowY = 57 + i * 25;
+            menu.addText(-190, rowY, key, 18, COLORS.gold).setOrigin(0, .5);
+            menu.addText(190, rowY, action, 18).setOrigin(1, .5);
         });
     }
 
@@ -112,7 +131,7 @@ export class StartMenu extends Phaser.Scene {
         // this.layerBack.tilePositionX += 5*dt;
         // this.layerFront.tilePositionX += 15*dt;
 
-        this.layers.forEach((layer, i) => {
+        this.layers?.forEach((layer, i) => {
             //     layer.tilePositionX += 5 * (i + 1) * dt / layer.tileScaleX;
             layer.x = (layer.x + 5 * (i + 1) * dt) % layer.width;
             layer.images.forEach((img, n) => img.x = Math.round(n * layer.width - layer.x));

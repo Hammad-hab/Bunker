@@ -4,7 +4,7 @@ export class Zombie1 extends Enemy {
     constructor(scene, x, y) {
         super(scene, x, y, {
             type: "zombie1",
-            stats: { health: 100, walkSpeed: 40, damage: 10 },
+            stats: { health: 100, walkSpeed: 36, damage: 8 }, // 2 shots
         });
     }
 }
@@ -22,7 +22,7 @@ export class Zombie2 extends Enemy {
     constructor(scene, x, y) {
         super(scene, x, y, {
             type: "zombie2",
-            stats: { health: 70, walkSpeed: 65, damage: 7 }, // fast, fragile
+            stats: { health: 50, walkSpeed: 54, damage: 6 }, // fast, fragile: 1 shot, slower than the player (64)
         });
     }
 }
@@ -31,7 +31,7 @@ export class Zombie3 extends Enemy {
     constructor(scene, x, y) {
         super(scene, x, y, {
             type: "zombie3",
-            stats: { health: 180, walkSpeed: 28, damage: 20 }, // slow tank
+            stats: { health: 160, walkSpeed: 26, damage: 14 }, // slow tank: 3 shots
         });
     }
 }
@@ -40,7 +40,7 @@ export class Zombie4 extends Enemy {
     constructor(scene, x, y) {
         super(scene, x, y, {
             type: "zombie4",
-            stats: { health: 140, walkSpeed: 55, damage: 15 }, // late-wave threat
+            stats: { health: 120, walkSpeed: 46, damage: 11 }, // late-wave threat: 2 shots
         });
     }
 }
@@ -85,6 +85,7 @@ export function createZombieAnims(scene) {
         
         for (const [name, [, frameRate, repeat]] of Object.entries(ANIMS)) {
             const key = `zombie${i}-${name}`;
+            if (scene.anims.exists(key)) continue; // already made before a restart
 
             const texture = scene.textures.get(key);
             const { width, height } = texture.getSourceImage();

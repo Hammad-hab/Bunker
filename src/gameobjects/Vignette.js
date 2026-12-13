@@ -1,28 +1,40 @@
-// Screen edge thing. red when hurt, dark when dead
+
+import Phaser from "phaser";
+
+// red edges when hit, almost black when dead
 export class Vignette {
     constructor(scene, zoom) {
         this.scene = scene;
-        const { width, height } = scene.scale;
 
-        const add = (key, color, inner) => {
-            makeTexture(scene, key, color, inner);
+        const { width: screenWidth, height: screenHeight } = scene.scale;
 
-            return scene.add
-                .image(width / 2, height / 2, key)
-                .setDisplaySize(width / zoom, height / zoom)
+        const createOverlay = (textureKey, rgb, fadeStart) => {
+            makeTexture(scene, textureKey, rgb, fadeStart);
+
+            const overlay = scene.add.image(
+                screenWidth / 2,
+                screenHeight / 2,
+                textureKey
+            )
+                .setDisplaySize(
+                    (screenWidth / zoom) * 1.08,
+                    (screenHeight / zoom) * 1.08
+                )
                 .setScrollFactor(0)
                 .setDepth(999)
                 .setAlpha(0);
 
-            // const img = scene.add.image(0, 0, key);
-            // img.setPosition(width / 2, height / 2);
-            // return img;
+            return overlay;
+
+            // const overlay = scene.add.image(0, 0, textureKey);
+            // overlay.setOrigin(0);
+            // overlay.setScale(zoom);
         };
 
-        this.hurt = add("vignette-hurt", "170,0,0", 0.35);
-        this.death = add("vignette-death", "40,0,0", 0);
+        this.hurt = createOverlay("vignette-hurt", "170,0,0", 0.35);
+        this.death = createOverlay("vignette-death", "40,0,0", 0);
 
-        // this.hurt.setBlendMode(Phaser.BlendModes.MULTIPLY);
+        // this.death.setBlendMode(Phaser.BlendModes.MULTIPLY);
     }
 
     flash() {
@@ -32,10 +44,11 @@ export class Vignette {
         this.scene.tweens.add({
             targets: this.hurt,
             alpha: 0,
-            duration: 500
+            duration: 500,
         });
 
-        // this.hurt.setAlpha(0.5);
+        // this.hurt.setAlpha(0.65);
+        // this.scene.time.delayedCall(500, () => this.hurt.setAlpha(0));
     }
 
     die() {
@@ -45,60 +58,71 @@ export class Vignette {
         this.scene.tweens.add({
             targets: this.death,
             alpha: 1,
-            duration: 1500
+            duration: 1500,
         });
 
-        // this.scene.tweens.add({
-        //     targets: this.death,
-        //     alpha: 0,
-        //     duration: 1500
-        // });
+        // this.scene.tweens.killTweensOf(this.death);
+        // this.death.setAlpha(0.8);
 
-        // this.death.setAlpha(1);
+        // this.scene.tweens.add({
+        //     targets: this.hurt,
+        //     alpha: 1,
+        //     duration: 1500,
+        // });
     }
 }
 
-// Transparent centre fading to color at the corners
-// inner = where the fade starts, roughly
-function makeTexture(scene, key, color, inner) {
-    if (scene.textures.exists(key)) return;
+// transparent in the middle, color around the edges
+// fadeStart controls how far the transparent area reaches
+function makeTexture(scene, textureKey, rgb, fadeStart) {
+    if (scene.textures.exists(textureKey)) return;
 
-    const size = 256;
-    const texture = scene.textures.createCanvas(key, size, size);
-    const ctx = texture.getContext();
-    const c = size / 2;
-
-    const gradient = ctx.createRadialGradient(
-        c, c, c * inner,
-        c, c, c * Math.SQRT2
+    const textureSize = 256;
+    const texture = scene.textures.createCanvas(
+        textureKey,
+        textureSize,
+        textureSize
     );
 
-    // gradient.addColorStop(0, `rgba(${color}, 0.1)`);
-    // gradient.addColorStop(1, `rgba(${color}, 1)`);
-    
-    // gradient.addColorStop(0, `rgba(${color}, ${inner ? 0 : 0.7})`);
-    // gradient.addColorStop(1, `rgba(${color}, 0.7)`);
-    
-    // gradient.addColorStop(0, `rgba(${color}, 0.5)`);
-    // gradient.addColorStop(0.6, `rgba(${color}, 0.2)`);
-    // gradient.addColorStop(1, `rgba(${color}, 1)`);
-    // 
-    gradient.addColorStop(0, `rgba(${color},${inner ? 0 : 0.35})`);
-    gradient.addColorStop(1, `rgba(${color},0.95)`);
+    const context = texture.getContext();
+    const center = textureSize / 2;
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, size, size);
+    const edgeGradient = context.createRadialGradient(
+        center,
+        center,
+        center * fadeStart,
+        center,
+        center,
+        center * Math.SQRT2
+    );
+
+    // edgeGradient.addColorStop(0, `rgba(${rgb}, 0)`);
+    // edgeGradient.addColorStop(1, `rgba(${rgb}, 1)`);
+
+    // edgeGradient.addColorStop(0, `rgba(${rgb}, 0.5)`);
+    // edgeGradient.addColorStop(0.6, `rgba(${rgb}, 0.2)`);
+    // edgeGradient.addColorStop(1, `rgba(${rgb}, 1)`);
+
+    edgeGradient.addColorStop(
+        0,
+        `rgba(${rgb}, ${fadeStart ? 0 : 0.35})`
+    );
+    edgeGradient.addColorStop(1, `rgba(${rgb},0.95)`);
+
+    context.fillStyle = edgeGradient;
+    context.fillRect(0, 0, textureSize, textureSize);
+
     texture.refresh();
 
-    // ctx.fillStyle = `rgb(${color})`;
-    // ctx.fillRect(0, 0, size, size);
-    // this just made a giant red square
+    // context.fillStyle = `rgb(${rgb})`;
+    // context.fillRect(0, 0, textureSize, textureSize);
+    // whole screen turned red. not quite the effect.
 
-    // const gradient = ctx.createRadialGradient(c, c, 0, c, c, size / 2);
-    // gradient.addColorStop(0, "transparent");
-    // gradient.addColorStop(1, `rgba(${color},1)`);
-    // didn't cover the corners properly
+    // const edgeGradient = context.createRadialGradient(
+    //     center, center, 0, center, center, textureSize / 2
+    // );
+    // corners were still transparent with this radius
 
     // texture.update();
-    // method doesn't exist here, use refresh
+    // texture.refresh() is the canvas texture method
 }
