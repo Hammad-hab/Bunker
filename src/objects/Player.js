@@ -22,12 +22,12 @@ const ANIMS = {
 // changed these a few times, current values felt better
 
 const MAX_HEALTH = 100;
-const INVULNERABLE_MS = 700;
+const INVULNERABLE_MS = 1000;
 const MAG_SIZE = 6;
-const START_RESERVE = 30;
+const START_RESERVE = 36;
 
-const SHOT = { damage: 50, range: 200, frame: 3 };
-const MELEE = { damage: 35, range: 30, frame: 2 };
+const SHOT = { damage: 60, range: 200, frame: 3 };
+const MELEE = { damage: 50, range: 30, frame: 2 };
 
 // const SHOT = { damage: 100, range: 300, frame: 5 };
 // one shotting everything was getting boring

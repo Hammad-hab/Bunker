@@ -13,7 +13,7 @@ import Phaser from "phaser";
 //         apply: (p, n) => (p.armor += n) },
 // };
 const PRIZES = {
-    AMMO: { amount: 12, label: (n) => `+${n} ammo`,
+    AMMO: { amount: 20, label: (n) => `+${n} ammo`,
         apply: (p, n) => (p.reserve += n) },
     HP: { amount: 30, label: (n) => `Heal ${n} HP`,
         apply: (p, n) => (p.health = Math.min(p.maxHealth, p.health + n)) },
@@ -26,7 +26,19 @@ const PRIZES = {
 };
 
 const NAMES = Object.keys(PRIZES);
-const NO_MATCH_AMMO = 8;
+const NO_MATCH_AMMO = 12;
+
+// Three fair reels only match 1 time in 25, so some rolls are forced to be a triple.
+// With the natural ones on top, about 18% of rolls are jackpots.
+const JACKPOT_CHANCE = 0.15;
+
+const rollReels = () => {
+    if (Math.random() < JACKPOT_CHANCE) {
+        const name = Phaser.Utils.Array.GetRandom(NAMES);
+        return REEL_X.map(() => name);
+    }
+    return REEL_X.map(() => Phaser.Utils.Array.GetRandom(NAMES));
+};
 
 const REEL_X = [-21, 0.5, 21.5];
 const REEL_Y = 10;
@@ -129,7 +141,7 @@ export class SlotMachine {
             this.time = 0;
             this.flicker = 0;
 
-            this.result = REEL_X.map(() => Phaser.Utils.Array.GetRandom(NAMES));
+            this.result = rollReels();
             this.message.setText("");
 
             // this.result = NAMES.sort(() => Math.random() - 0.5);

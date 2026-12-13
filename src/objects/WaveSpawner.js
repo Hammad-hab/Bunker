@@ -6,12 +6,24 @@ import { ZOMBIE_TYPES } from "./Zombies";
 // const MIN_DIST = 200; 
 const SLOTS_DELAY_MS = 1200;
 // const ZOMBIE_LIMIT = 10;
-const NEXT_WAVE_MS = 2000;
+const NEXT_WAVE_MS = 3000;
 const MIN_DIST = 150;
 // const MAX_DIST = 600;
 const MAX_DIST = 500;
 // const WAVE_START_COUNT = 5;
 // const SPAWN_RADIUS = 300;
+
+// Difficulty curve
+const FIRST_WAVE_COUNT = 3;
+const EXTRA_PER_WAVE = 1.5; // 3, 4, 6, 7, 9, 10...
+const UNLOCK_WAVE = [1, 2, 4, 6]; // wave each entry of ZOMBIE_TYPES first appears on
+
+// Gap between spawns: starts slow, gets 150ms shorter every wave
+const spawnGap = (wave) => {
+    const min = Math.max(600, 1800 - (wave - 1) * 150);
+    return Phaser.Math.Between(min, min + 1000);
+};
+
 export class WaveSpawner {
     constructor(scene, zoom) {
         this.scene = scene;
@@ -80,7 +92,9 @@ export class WaveSpawner {
         // const Type = ZOMBIE_TYPES[this.wave - 1];
         // only ever spawned one type per wave
 
-        const Type = Phaser.Utils.Array.GetRandom(ZOMBIE_TYPES.slice(0, this.wave));
+        const Type = Phaser.Utils.Array.GetRandom(
+            ZOMBIE_TYPES.filter((_, i) => this.wave >= UNLOCK_WAVE[i]),
+        );
         const zombie = new Type(scene, spot.x, spot.y);
         zombie.y = spot.y - zombie.displayHeight / 2 - 1;
 
@@ -114,7 +128,7 @@ export class WaveSpawner {
         if (this.toSpawn > 0) {
             if (this.timer <= 0) {
                 if (this.spawnOne()) this.toSpawn--;
-                this.timer = Phaser.Math.Between(500, 1500);
+                this.timer = spawnGap(this.wave);
             }
             return;
         }
@@ -136,7 +150,7 @@ export class WaveSpawner {
 
             this.rolled = false;
             this.wave++;
-            this.toSpawn = 3 + (this.wave - 1) * 2;
+            this.toSpawn = FIRST_WAVE_COUNT + Math.floor((this.wave - 1) * EXTRA_PER_WAVE);
             this.label.setText(`Wave ${this.wave}`);
 
             // this.toSpawn = this.wave * 3;

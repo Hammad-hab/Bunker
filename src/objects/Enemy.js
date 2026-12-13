@@ -68,7 +68,7 @@ class Enemy extends Entity {
         // this.health = Math.max(0, amount);
 
         if (this.health > 0) {
-            this.stunnedUntil = this.scene.time.now + 300;
+            this.stunnedUntil = this.scene.time.now + 450;
             this.setAnim("hurt");
             return;
         }
