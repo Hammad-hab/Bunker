@@ -103,6 +103,8 @@ export class StartMenu extends Phaser.Scene {
         menu.addButton(-65, 'Settings', () => this.scene.start('SettingsScene', { back: 'StartMenu' }), small).setX(218);
         menu.addButton(-25, 'Credits', () => this.scene.start('CreditsScene'), small).setX(218);
 
+        menu.addText(0, 261, 'Made by Freefall-studios', 14, COLORS.dim);
+
         //controls
         const controls = [
             ['A / D', 'Move'],

@@ -2,6 +2,14 @@
 
 The game shows these under **Credits** in the main menu (`src/scenes/CreditsScene.js`).
 
+## Team
+
+Made by team **Freefall-studios**:
+
+- Ghulam Hussain Khan
+- Hammad Ali Butt
+- Bryan
+
 ## Art
 
 | What | Who | Licence |
