@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { MAG_SIZE } from "../objects/Player";
-import { FONT, COLORS, getBest } from "./ui";
+import { COLORS, addText, getBest } from "./ui";
 
 const HP_W = 76;
 const BOSS_W = 120;
@@ -24,10 +24,10 @@ export class Hud {
 
         const x = this.left + 6;
         const y = this.top + 6;
-        this.hp = this.text(x + HP_W / 2, y + 4.5, 7).setOrigin(0.5);
+        this.hp = this.text(x + HP_W / 2, y + 5.2, 7).setOrigin(0.5);
         this.ammo = this.text(x + MAG_SIZE * 5 + 3, y + 11, 8);
         this.buffs = this.text(x, y + 23, 6, COLORS.gold);
-        this.remaining = this.text(this.cx, this.top + 21, 6, COLORS.dim).setOrigin(0.5, 0);
+        this.remaining = this.text(this.cx, this.top + 21, 7, COLORS.dim).setOrigin(0.5, 0);
         this.kills = this.text(this.right - 6, y, 8).setOrigin(1, 0);
         this.best = this.text(this.right - 6, y + 11, 6, COLORS.dim).setOrigin(1, 0);
         this.bossName = this.text(this.cx, this.bottom - 18, 8, COLORS.red).setOrigin(0.5, 1);
@@ -38,15 +38,11 @@ export class Hud {
     }
 
     text(x, y, size, color = COLORS.text) {
-        return this.scene.add
-            .text(x, y, "", {
-                fontFamily: FONT,
-                fontSize: `${size}px`,
-                color,
-                stroke: "#000000",
-                strokeThickness: 2,
-                resolution: this.zoom,
-            })
+        return addText(this.scene, x, y, "", size, color, {
+            stroke: "#000000",
+            strokeThickness: 2,
+            resolution: this.zoom,
+        })
             .setScrollFactor(0)
             .setDepth(1000);
     }

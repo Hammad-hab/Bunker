@@ -52,7 +52,7 @@ export class Boss extends Enemy {
             type: "zombie4",
             stats: {
                 health: 360 + level * 120, walkSpeed: 34, damage: 20,
-                scale: 0.8, attackRange: 30, stunMs: 0,
+                scale: 0.65, attackRange: 26, stunMs: 0,
             },
         });
         this.isBoss = true;

@@ -10,9 +10,9 @@ import { Hud } from "../gameobjects/Hud";
 import { saveBest } from "../gameobjects/ui";
 import { Sfx, preloadSfx } from "../gameobjects/Sfx";
 
-// null = scale the camera so the level's height fills the screen.
-// Or set a fixed number (e.g. 3) to override.
-const ZOOM = 4;
+// How much of the level is visible, in world pixels from top to bottom. The zoom is
+// rounded to a whole number to keep the pixel art sharp, so this is approximate.
+const VIEW_HEIGHT = 256;
 
 export class Level1 extends BaseLevel {
     constructor() {
@@ -112,7 +112,7 @@ export class Level1 extends BaseLevel {
         // this.physics.world.setBounds(0, 0, this.mapW, this.mapH);
 
         const cam = this.cameras.main;
-        const zoom = ZOOM ?? this.scale.height / this.mapH;
+        const zoom = Math.max(2, Math.round(this.scale.height / VIEW_HEIGHT));
         cam.setBounds(0, 0, this.mapW, this.mapH);
         cam.setZoom(zoom);
         cam.startFollow(this.player, true, 0.04, 0.08);

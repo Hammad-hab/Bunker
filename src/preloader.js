@@ -53,8 +53,7 @@ export class Preloader extends Phaser.Scene {
         */
         // When all the assets are loaded go to the next scene
         // Wait for the font first, or the first texts are drawn in a fallback one
-        document.fonts
-            .load("16px russianfaded")
+        Promise.all([document.fonts.load("16px russianfaded"), document.fonts.load("16px typedigits", "0")])
             .catch(() => {})
             .finally(() => this.scene.start("StartMenu"));
     }

@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { FONT, COLORS } from "./ui";
+import { COLORS, addText } from "./ui";
 
 // // const PRIZES = {
 //     BULLETS: { amount: 20, label: (n) => `+${n} bullets`,
@@ -72,17 +72,12 @@ export class SlotMachine {
         const { width, height } = scene.scale;
 
         const text = (y, size, color) =>
-            scene.add
-                .text(0, y, "", {
-                    fontFamily: FONT,
-                    fontSize: `${size}px`,
-                    color,
-                    align: "center",
-                    stroke: "#000000",
-                    strokeThickness: 3,
-                    resolution: zoom * 2,
-                })
-                .setOrigin(0.5, 0);
+            addText(scene, 0, y, "", size, color, {
+                align: "center",
+                stroke: "#000000",
+                strokeThickness: 3,
+                resolution: zoom * 2,
+            }).setOrigin(0.5, 0);
 
         const shade = scene.add.rectangle(0, 0, width, height, 0x0b0710, 0.6);
         const image = scene.add.image(0, 0, "slot-machine");

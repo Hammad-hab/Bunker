@@ -54,10 +54,13 @@ export class Parallax extends Phaser.GameObjects.Container {
 
         this.layers.forEach((layer, i) => {
             const t = i / Math.max(1, this.layers.length - 1)
-            const ySpeed = Phaser.Math.Linear(-0.1, 0.1, t)
+            // Never negative: a layer that moves up leaves a gap at the bottom
+            const ySpeed = Phaser.Math.Linear(0, 0.2, t)
 
             // layer.tilePositionX = this.speeds[i] * cam.scrollX
-            layer.x = (this.speeds[i] * cam.scrollX) % layer.width
+            // layer.x = (this.speeds[i] * cam.scrollX) % layer.width
+            // scrollX is negative at the left edge when zoomed in, which left a gap there
+            layer.x = (this.speeds[i] * cam.worldView.x) % layer.width
 
             // layer.y = layer.baseY + climbed * ySpeed
             layer.y = climbed * ySpeed // NEW

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { ZOMBIE_TYPES, Boss } from "./Zombies";
-import { COLORS } from "../gameobjects/ui";
+import { COLORS, addText } from "../gameobjects/ui";
 
 // const SLOTS_DELAY_MS = 1500;
 // const NEXT_WAVE_MS = 3000;
@@ -45,15 +45,12 @@ export class WaveSpawner {
         // was testing manual spawn positions instead
 
         const { width, height } = scene.scale;
-        this.label = scene.add
-            .text(width / 2, height / 2 - height / (2 * zoom) + 8, "Get ready!", {
-                fontSize: "10px",
-                color: "#ffffff",
-                stroke: "#000000",
-                strokeThickness: 2,
-                resolution: zoom,
-                fontFamily: "russianfaded"
-            })
+        const top = height / 2 - height / (2 * zoom);
+        this.label = addText(scene, width / 2, top + 8, "Get ready!", 10, COLORS.text, {
+            stroke: "#000000",
+            strokeThickness: 2,
+            resolution: zoom,
+        })
             .setOrigin(0.5, 0)
             .setScrollFactor(0)
             .setDepth(1000);
