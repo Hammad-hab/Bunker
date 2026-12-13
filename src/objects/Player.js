@@ -26,6 +26,8 @@ const INVULNERABLE_MS = 1000;
 export const MAG_SIZE = 6;
 const START_RESERVE = 36;
 
+const CLIMB_SPEED = 70;
+
 const SHOT = { damage: 60, range: 200, frame: 3 };
 const MELEE = { damage: 50, range: 30, frame: 2 };
 
@@ -75,6 +77,7 @@ export class Player extends Entity {
         this.lastGrounded = -1000;
         this.lastJumpPressed = -1000;
         this.busy = false;
+        this.ladder = null; // set while climbing
         this.click = null; // mouse click waiting to be handled, see onClick()
         this.ammo = MAG_SIZE;
         this.reserve = START_RESERVE;
@@ -117,13 +120,14 @@ export class Player extends Entity {
         }
 
         this.handleActions();
-        this.handleMovement(cursors, time);
+        if (!this.handleLadder(cursors)) this.handleMovement(cursors, time);
         this.handleAnimation();
         this.alignFrame();
     }
 
     freeze() {
         this.setVelocityX(0);
+        if (this.ladder) this.setVelocityY(0);
         if (!this.busy) this.anims.play('raider-idle', true);
         this.alignFrame();
 
@@ -156,6 +160,7 @@ export class Player extends Entity {
 
         this.isDead = true;
         this.health = 0;
+        this.leaveLadder();
         this.clearTint();
         this.setVelocityX(0);
         this.play('raider-dead');
@@ -285,6 +290,61 @@ export class Player extends Entity {
         // this.targets(100).forEach(e => e.takeDamage(100));
     }
 
+    // Returns true while the player is on a ladder and normal movement should be skipped
+    handleLadder(cursors) {
+        const { W, S, A, D, SPACE } = this.scene.keys;
+        const { JustDown } = Phaser.Input.Keyboard;
+        const move = (cursors.down.isDown || S.isDown ? 1 : 0) - (cursors.up.isDown || W.isDown ? 1 : 0);
+        const feet = this.body.bottom;
+
+        if (!this.ladder) {
+            const ladder = move && !this.busy && this.scene.ladderAt(this.body.center.x, feet);
+            if (!ladder) return false;
+            // at the top only down makes sense, at the bottom only up
+            if (move < 0 ? feet <= ladder.top + 2 : feet >= ladder.bottom - 2) return false;
+            this.ladder = ladder;
+            this.body.setAllowGravity(false);
+            this.setDepth(10); // in front of the rungs and the floor we climb through
+        }
+
+        const { x, top, bottom } = this.ladder;
+        const inWall = this.scene.isSolidAt(x, feet - 2) || this.scene.isSolidAt(x, this.body.top + 2);
+        const side = (D.isDown || cursors.right.isDown ? 1 : 0) - (A.isDown || cursors.left.isDown ? 1 : 0);
+
+        if (!inWall && JustDown(SPACE)) {
+            this.leaveLadder();
+            this.setVelocityY(-this.jumpSpeed);
+            return false;
+        }
+        if (!inWall && side && !move && !this.busy) {
+            this.leaveLadder();
+            return false;
+        }
+        if ((move < 0 && feet <= top) || (move > 0 && feet >= bottom)) {
+            this.body.y = (move < 0 ? top : bottom) - this.body.height;
+            this.leaveLadder();
+            this.setVelocityY(0);
+            // the same key press shouldn't turn into a jump
+            JustDown(W);
+            JustDown(cursors.up);
+            return true;
+        }
+
+        // Never overshoot the ends
+        const dt = this.scene.game.loop.delta / 1000;
+        const room = move < 0 ? feet - top : bottom - feet;
+        const speed = this.busy ? 0 : Math.min(CLIMB_SPEED, room / dt + 1);
+        this.setVelocity((x - this.body.center.x) * 10, move * speed);
+        return true;
+    }
+
+    leaveLadder() {
+        if (!this.ladder) return;
+        this.ladder = null;
+        this.body.setAllowGravity(true);
+        this.setDepth(0);
+    }
+
     handleMovement(cursors, time){
         const now = time.now;
         const scene = this.scene;
@@ -333,6 +393,13 @@ export class Player extends Entity {
 
     handleAnimation() {
         if (this.busy) return;
+
+        if (this.ladder) {
+            // no climbing sprites, so walk the rungs and stand still between steps
+            if (this.body.velocity.y) this.anims.play('raider-walk', true);
+            else this.anims.play('raider-idle', true);
+            return;
+        }
 
         let name = 'idle';
 

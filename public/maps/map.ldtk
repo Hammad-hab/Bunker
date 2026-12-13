@@ -237,7 +237,8 @@
 				{ "enumValueId": "Hazard", "tileIds": [] },
 				{ "enumValueId": "Collidable", "tileIds": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,25,26,27,28,31,32,33,34,37,38,39,40,43,44,45,46] },
 				{ "enumValueId": "Background", "tileIds": [] },
-				{ "enumValueId": "PlayerSpawn", "tileIds": [] }
+				{ "enumValueId": "PlayerSpawn", "tileIds": [] },
+				{ "enumValueId": "Ladder", "tileIds": [] }
 			],
 			"customData": [{ "tileId": 4, "data": "slope 1 0" }],
 			"savedSelections": [],
@@ -373,7 +374,8 @@
 					]
 				},
 				{ "enumValueId": "Background", "tileIds": [] },
-				{ "enumValueId": "PlayerSpawn", "tileIds": [] }
+				{ "enumValueId": "PlayerSpawn", "tileIds": [] },
+				{ "enumValueId": "Ladder", "tileIds": [] }
 			],
 			"customData": [],
 			"savedSelections": [],
@@ -402,7 +404,8 @@
 				{ "enumValueId": "Hazard", "tileIds": [] },
 				{ "enumValueId": "Collidable", "tileIds": [] },
 				{ "enumValueId": "Background", "tileIds": [] },
-				{ "enumValueId": "PlayerSpawn", "tileIds": [20] }
+				{ "enumValueId": "PlayerSpawn", "tileIds": [20] },
+				{ "enumValueId": "Ladder", "tileIds": [11,17,23] }
 			],
 			"customData": [],
 			"savedSelections": [],
@@ -431,7 +434,8 @@
 				{ "enumValueId": "Hazard", "tileIds": [] },
 				{ "enumValueId": "Collidable", "tileIds": [] },
 				{ "enumValueId": "Background", "tileIds": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39] },
-				{ "enumValueId": "PlayerSpawn", "tileIds": [] }
+				{ "enumValueId": "PlayerSpawn", "tileIds": [] },
+				{ "enumValueId": "Ladder", "tileIds": [] }
 			],
 			"customData": [],
 			"savedSelections": [],
@@ -446,7 +450,8 @@
 		{ "id": "Hazard", "tileRect": null, "color": 16711680 },
 		{ "id": "Collidable", "tileRect": null, "color": 12470831 },
 		{ "id": "Background", "tileRect": null, "color": 14120515 },
-		{ "id": "PlayerSpawn", "tileRect": null, "color": 15389866 }
+		{ "id": "PlayerSpawn", "tileRect": null, "color": 15389866 },
+		{ "id": "Ladder", "tileRect": null, "color": 9153727 }
 	], "iconTilesetUid": 1, "externalRelPath": null, "externalFileChecksum": null, "tags": [] }], "externalEnums": [], "levelFields": [] },
 	"levels": [
 		{
@@ -512,6 +517,9 @@
 						{ "px": [448,448], "src": [160,96], "f": 0, "t": 23, "d": [644], "a": 1 },
 						{ "px": [864,448], "src": [160,96], "f": 0, "t": 23, "d": [657], "a": 1 },
 						{ "px": [288,480], "src": [64,96], "f": 0, "t": 20, "d": [684], "a": 1 },
+						{ "px": [448,480], "src": [160,96], "f": 0, "t": 23, "d": [689], "a": 1 },
+						{ "px": [864,480], "src": [160,96], "f": 0, "t": 23, "d": [702], "a": 1 },
+						{ "px": [448,512], "src": [160,96], "f": 0, "t": 23, "d": [734], "a": 1 },
 						{ "px": [1216,512], "src": [160,0], "f": 0, "t": 5, "d": [758], "a": 1 },
 						{ "px": [928,544], "src": [64,0], "f": 0, "t": 2, "d": [794], "a": 1 },
 						{ "px": [960,544], "src": [32,0], "f": 0, "t": 1, "d": [795], "a": 1 },

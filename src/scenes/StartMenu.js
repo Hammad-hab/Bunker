@@ -94,14 +94,15 @@ export class StartMenu extends Phaser.Scene {
         const controls = [
             ['A / D', 'Move'],
             ['W / Space', 'Jump'],
+            ['W / S', 'Climb ladders'],
             ['Right click / E', 'Shoot'],
             ['Left click / Q', 'Melee'],
             ['R', 'Reload'],
             ['Esc / P', 'Pause'],
         ];
-        menu.add(this.add.rectangle(0, 135, 420, 190, 0x000000, 0.55).setStrokeStyle(2, 0x5a1714));
+        menu.add(this.add.rectangle(0, 139, 420, 198, 0x000000, 0.55).setStrokeStyle(2, 0x5a1714));
         controls.forEach(([key, action], i) => {
-            const rowY = 65 + i * 28;
+            const rowY = 61 + i * 26;
             menu.addText(-190, rowY, key, 18, COLORS.gold).setOrigin(0, .5);
             menu.addText(190, rowY, action, 18).setOrigin(1, .5);
         });

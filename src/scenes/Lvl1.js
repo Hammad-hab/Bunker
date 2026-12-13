@@ -96,8 +96,12 @@ export class Level1 extends BaseLevel {
         this.slopeBodies.clear(); // drop bodies left over from before a restart
         this.enemies = this.add.group();
 
-        this.physics.add.collider(this.player, this.solids);
+        // ladders lead through floors, so nothing blocks the player while climbing
+        const notClimbing = () => !this.player.ladder;
+        this.physics.add.collider(this.player, this.solids, null, notClimbing);
+        this.physics.add.collider(this.player, this.ladderTops, null, notClimbing);
         this.physics.add.collider(this.enemies, this.solids);
+        this.physics.add.collider(this.enemies, this.ladderTops);
         this.addSlopeCollider(this.player);
         this.physics.add.overlap(this.player, this.spikes, () => {
             this.player.takeDamage(25);
@@ -130,7 +134,7 @@ export class Level1 extends BaseLevel {
         this.hud = new Hud(this, zoom);
 
         this.cursors = this.input.keyboard.createCursorKeys();
-        this.keys = this.input.keyboard.addKeys("A,D,W,SPACE,E,Q,R");
+        this.keys = this.input.keyboard.addKeys("A,D,W,S,SPACE,E,Q,R");
 
         this.input.mouse.disableContextMenu(); // right click is the gun
         this.input.on("pointerdown", (pointer) => {

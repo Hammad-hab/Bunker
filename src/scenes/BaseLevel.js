@@ -16,6 +16,7 @@ const DEFAULT_TILE_TYPES = {
     decor: "decor",
     background: "background", // no collision, always behind blocks and player
     ignore: "ignore",
+    ladder: "ladder", // no collision, can be climbed (see buildLadders)
     spawn: "spawn", // marks where the player starts (not drawn)
     playerspawn: "spawn",
     player_spawn: "spawn",
@@ -61,6 +62,7 @@ export class BaseLevel extends Phaser.Scene {
             config.backgroundLayers ?? ["Background"],
         );
         this.slopeShapes = config.slopeShapes ?? DEFAULT_SLOPES;
+        this.ladders = []; // { x, left, right, top, bottom }, filled by buildLadders()
         this.slopes = new Map(); // "col,row" -> { left, right }
         this.slopeBodies = new Set(); // game objects that walk on slopes
         this.maxSlopeRatio = 1; // steepest slope used (rise per unit of width)
@@ -190,6 +192,7 @@ export class BaseLevel extends Phaser.Scene {
         }
         this.setupPhysicsWorld();
         this.buildTiles(level);
+        this.buildLadders();
         this.collectEntities(level);
         this.computeSpawnColumn();
 
@@ -253,12 +256,14 @@ export class BaseLevel extends Phaser.Scene {
 
         this.solids = this.physics.add.staticGroup();
         this.spikes = this.physics.add.staticGroup();
+        this.ladderTops = this.physics.add.staticGroup();
         this.decor = this.add.group();
     }
 
     buildTiles(level) {
         this.columnTop = new Map();
         this.spawnTile = null;
+        this.ladderTiles = new Set(); // "col,row"
 
         // LDtk lists layers top-most first, so draw in reverse
         const layers = [...level.layerInstances].reverse();
@@ -305,6 +310,13 @@ export class BaseLevel extends Phaser.Scene {
                     this.decor.add(
                         decorate(this.add.image(x, y, texKey, frame)),
                     );
+                } else if (type === "ladder") {
+                    this.decor.add(
+                        decorate(this.add.image(x, y, texKey, frame)),
+                    );
+                    this.ladderTiles.add(
+                        `${Math.floor(x / this.tileW)},${Math.floor(y / this.tileH) - 1}`,
+                    );
                 } else if (type === "slope") {
                     // Drawn like decor; collision is handled in resolveSlopes()
                     this.decor.add(
@@ -337,6 +349,54 @@ export class BaseLevel extends Phaser.Scene {
                 }
             }
         });
+    }
+
+    // Joins ladder tiles stacked on top of each other into climbable ladders
+    buildLadders() {
+        const g = this.tileH;
+        const solid = new Set(
+            this.solids.getChildren().map((t) => `${Math.floor(t.body.x / g)},${Math.floor(t.body.y / g)}`),
+        );
+
+        this.ladders = [];
+        for (const key of this.ladderTiles) {
+            const [col, row] = key.split(",").map(Number);
+            if (this.ladderTiles.has(`${col},${row - 1}`)) continue; // not the top tile
+
+            let end = row;
+            while (this.ladderTiles.has(`${col},${end}`)) end++;
+
+            // The handles stick out above the floor the ladder leads to, so you get off
+            // at the highest floor next to it and not at the top of the drawing.
+            let top = row;
+            while (top < end - 1 && ![-1, 0, 1].some((side) => solid.has(`${col + side},${top}`))) top++;
+            if (top === end - 1) top = row;
+
+            const left = col * g;
+            this.ladders.push({
+                x: left + g * 0.375, // the rungs are left of the tile's middle
+                left,
+                right: left + g,
+                top: top * g,
+                bottom: end * g,
+            });
+
+            // Something to stand on at the top. Open from below, so you can climb through.
+            if (!solid.has(`${col},${top}`)) {
+                const floor = this.add.zone(left + g / 2, top * g + 4, g, 8);
+                this.ladderTops.add(floor);
+                floor.body.checkCollision.down = false;
+                floor.body.checkCollision.left = false;
+                floor.body.checkCollision.right = false;
+            }
+        }
+    }
+
+    // The ladder a body's centre is on, if any. Feet may be on its top or bottom edge.
+    ladderAt(x, feetY) {
+        return this.ladders.find(
+            (l) => x >= l.left && x <= l.right && feetY >= l.top - 2 && feetY <= l.bottom + 2,
+        );
     }
 
     collectEntities(level) {
