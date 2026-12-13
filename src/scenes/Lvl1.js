@@ -158,6 +158,7 @@ export class Level1 extends BaseLevel {
         this.waves = this.createWaves(zoom);
         this.vignette = new Vignette(this, zoom);
         this.sfx = new Sfx(this);
+        this.sfx.playMusic(this.isArena ? "boss" : "normal");
         this.slots = new SlotMachine(this, zoom);
 
         this.hud = new Hud(this, zoom);
@@ -260,6 +261,7 @@ export class Level1 extends BaseLevel {
         this.leaving = true;
         this.syncRun();
         this.sfx.rumble();
+        this.sfx.fadeMusic(0, 600);
 
         const cam = this.cameras.main;
         cam.fadeOut(600);

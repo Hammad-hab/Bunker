@@ -36,9 +36,10 @@ const START_RESERVE = 36;
 const CLIMB_SPEED = 70;
 
 // frame: the one of the shot animation where the bullet leaves
+// reloadFrame: the one of the reload animation where its sound starts
 export const GUNS = {
-    shotgun: { damage: 60, range: 200, mag: 6, frame: 3, prefix: "" },
-    pistol: { damage: 75, range: 240, mag: 10, frame: 1, prefix: "pistol-" }, // Ruletka prize, more than twice as fast
+    shotgun: { damage: 60, range: 200, mag: 6, frame: 3, reloadFrame: 5, prefix: "" },
+    pistol: { damage: 75, range: 240, mag: 10, frame: 1, reloadFrame: 1, prefix: "pistol-" }, // Ruletka prize, more than twice as fast
 };
 // What the player keeps when going through a door
 const CARRIED = ["gunName", "ammo", "reserve", "damageMult", "maxHealth", "health", "moveSpeed"];
@@ -114,6 +115,7 @@ export class Player extends Entity {
 
         this.on('animationupdate', (anim, frame) => {
             if (anim.key === this.animKey('shot') && frame.textureFrame === this.gun.frame) this.shoot();
+            if (anim.key === this.animKey('reload') && frame.textureFrame === this.gun.reloadFrame) scene.sfx.reload();
             if (anim.key === this.animKey('melee') && frame.textureFrame === MELEE.frame) this.melee();
 
             // if (anim.key === 'raider-shot') this.shoot();

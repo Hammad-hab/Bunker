@@ -222,6 +222,7 @@ export class WaveSpawner {
 
         this.rolled = false;
         this.wave++;
+        this.scene.sfx.waveStart();
         this.toSpawn = FIRST_WAVE_COUNT + Math.floor((this.wave - 1) * EXTRA_PER_WAVE);
         this.startCurse();
 

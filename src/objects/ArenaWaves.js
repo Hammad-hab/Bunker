@@ -74,6 +74,7 @@ export class ArenaWaves extends WaveSpawner {
 
         this.rolled = false;
         this.sub++;
+        this.scene.sfx.waveStart();
         this.startCurse();
         this.toSpawn = 2 + this.sub + Math.min(this.number - 1, 3);
         this.label.setText(`Boss ${this.number}: ${this.sub} of ${SUB_WAVES}`);

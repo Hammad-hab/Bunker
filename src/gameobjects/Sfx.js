@@ -5,6 +5,7 @@ import Phaser from "phaser";
 const FOOTSTEP_MS = 300; 
 const SCREAM_MAX_VOLUME = 0.25;
 const SCREM_GAP_MS = [2000, 5000];
+const MUSIC_VOLUME = 0.22; // the tracks are mastered loud
 
 export function preloadSfx(scene) {
     scene.load.audio("footstep", "/sfx/footstep_carpet_001.ogg");
@@ -16,6 +17,9 @@ export function preloadSfx(scene) {
     // scene.load.audio("prize", "/sfx/achievement-badge-pop-sound-1-547860");
     scene.load.audio("prize", "/sfx/vadim_makes_sound-achievement-badge-pop-sound-1-547860.mp3");
     scene.load.audio("zombie-death", "/sfx/freesound_community-zombie-death-2-95167.mp3");
+
+    scene.load.audio("reload", "/sfx/reload.mp3");
+    scene.load.audio("wave-start", "/sfx/wave-start.mp3");
 
     // scene.load.audio("ambient", "/sfx/ambience.mp3");
     // scene.load.audio("click", "/sfx/click.mp3");
@@ -30,7 +34,42 @@ export class Sfx {
 
         // scene.events.on("shutdown", () => this.scream.stop());
 
-        scene.events.once("shutdown", () => this.scream?.destroy());
+        scene.events.once("shutdown", () => {
+            this.scream?.destroy();
+            this.music?.destroy();
+        });
+    }
+
+    // Loops /music/<name>.mp3. Loaded after the level has started, because the files are big.
+    playMusic(name) {
+        const { scene } = this;
+        const key = `music-${name}`;
+        const start = () => {
+            if (scene.sys.isPaused()) return scene.events.once("resume", start);
+            if (scene.player.isDead || scene.leaving) return;
+            this.music = scene.sound.add(key, { loop: true, volume: 0 });
+            this.music.play();
+            this.fadeMusic(MUSIC_VOLUME, 1500);
+        };
+
+        if (scene.cache.audio.exists(key)) return start();
+        scene.load.audio(key, `/music/${name}.mp3`);
+        scene.load.once(`filecomplete-audio-${key}`, start);
+        scene.load.start();
+    }
+
+    fadeMusic(volume, duration) {
+        if (!this.music) return;
+        this.scene.tweens.killTweensOf(this.music);
+        this.scene.tweens.add({ targets: this.music, volume, duration });
+    }
+
+    waveStart() {
+        this.scene.sound.play("wave-start", { volume: 2.2 }); // a quiet recording
+    }
+
+    reload() {
+        this.scene.sound.play("reload", { volume: 0.6 });
     }
 
     footstep(now) {
@@ -77,6 +116,7 @@ export class Sfx {
     }
 
     death() {
+        this.fadeMusic(0, 1200);
         this.scream?.stop();
         this.scene.sound.stopByKey("hurt");
         this.scene.sound.play("death", { volume: 0.6 });
